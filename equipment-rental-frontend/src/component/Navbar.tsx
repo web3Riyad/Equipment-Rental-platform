@@ -196,18 +196,18 @@ const Navbar: React.FC<NavbarProps> = ({ user = null, onLogout }) => {
           ) : (
             <>
               <Link
-                href="/login"
+                href="/signin"
                 className={`btn btn-sm ${
-                  isActive("/login") ? "btn-neutral" : "btn-ghost"
+                  isActive("/signin") ? "btn-neutral" : "btn-ghost"
                 }`}
               >
-                Login
+                signin
               </Link>
               <Link
-                href="/register"
+                href="/signup"
                 className="btn btn-primary btn-sm"
               >
-                Register
+                signup
               </Link>
             </>
           )}
@@ -345,18 +345,18 @@ const Navbar: React.FC<NavbarProps> = ({ user = null, onLogout }) => {
             ) : (
               <>
                 <Link
-                  href="/login"
+                  href="/signin"
                   onClick={() => setMobileMenuOpen(false)}
                   className="btn btn-ghost btn-sm w-full"
                 >
-                  Login
+                  signin
                 </Link>
                 <Link
-                  href="/register"
+                  href="/signup"
                   onClick={() => setMobileMenuOpen(false)}
                   className="btn btn-primary btn-sm w-full"
                 >
-                  Register
+                  signup
                 </Link>
               </>
             )}
