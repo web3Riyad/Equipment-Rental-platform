@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 750" fill="none">
+  <defs>
+    <radialGradient id="bgGlow" cx="55%" cy="48%" r="55%">
+      <stop offset="0%" stop-color="#F59E0B" stop-opacity="0.22"/>
+      <stop offset="45%" stop-color="#1E293B" stop-opacity="0.6"/>
+      <stop offset="100%" stop-color="#0F172A" stop-opacity="1"/>
+    </radialGradient>
+    <linearGradient id="metalDark" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#334155"/>
+      <stop offset="50%" stop-color="#1E293B"/>
+      <stop offset="100%" stop-color="#0B1120"/>
+    </linearGradient>
+    <linearGradient id="amberRim" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#F59E0B"/>
+      <stop offset="100%" stop-color="#F97316"/>
+    </linearGradient>
+    <radialGradient id="lensGlass" cx="40%" cy="35%" r="60%">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.35"/>
+      <stop offset="50%" stop-color="#1E293B"/>
+      <stop offset="100%" stop-color="#020617"/>
+    </radialGradient>
+  </defs>
+  <rect width="1200" height="750" fill="#0F172A"/>
+  <rect width="1200" height="750" fill="url(#bgGlow)"/>
+  <!-- Studio Floor Shadow -->
+  <ellipse cx="600" cy="610" rx="340" ry="34" fill="#020617" opacity="0.75"/>
+  <!-- Camera Cage Frame -->
+  <rect x="370" y="250" width="380" height="270" rx="22" stroke="#475569" stroke-width="10" fill="none"/>
+  <rect x="370" y="250" width="380" height="270" rx="22" stroke="url(#amberRim)" stroke-width="2" opacity="0.5" fill="none"/>
+  <!-- Top Handle -->
+  <path d="M440 250 V195 C440 183 450 175 462 175 H670 C682 175 690 183 690 195 V215 H485 V250" fill="url(#metalDark)" stroke="#475569" stroke-width="3"/>
+  <!-- Shotgun Microphone -->
+  <rect x="490" y="130" width="235" height="28" rx="14" fill="url(#metalDark)" stroke="#64748B" stroke-width="2"/>
+  <rect x="695" y="132" width="32" height="24" rx="12" fill="#0B1120"/>
+  <line x1="530" y1="138" x2="660" y2="138" stroke="#F59E0B" stroke-width="1.5" opacity="0.5"/>
+  <rect x="560" y="158" width="24" height="18" rx="4" fill="#334155"/>
+  <!-- External Field Monitor -->
+  <rect x="305" y="140" width="165" height="105" rx="12" fill="#0B1120" stroke="#475569" stroke-width="4"/>
+  <rect x="317" y="152" width="141" height="81" rx="6" fill="#1E293B"/>
+  <path d="M325 220 L365 182 L400 205 L430 172 L450 220 Z" fill="#F59E0B" opacity="0.22"/>
+  <circle cx="440" cy="164" r="4" fill="#F97316"/>
+  <!-- Cinema Camera Body -->
+  <rect x="415" y="275" width="285" height="220" rx="18" fill="url(#metalDark)" stroke="#475569" stroke-width="3"/>
+  <!-- Side Grip -->
+  <rect x="345" y="315" width="48" height="150" rx="14" fill="#1E293B" stroke="#475569" stroke-width="2"/>
+  <!-- Cinema Prime Lens -->
+  <rect x="650" y="295" width="165" height="180" rx="16" fill="url(#metalDark)" stroke="#475569" stroke-width="3"/>
+  <rect x="705" y="295" width="24" height="180" fill="#0F172A" stroke="#F59E0B" stroke-width="1.5" opacity="0.7"/>
+  <ellipse cx="815" cy="385" rx="34" ry="86" fill="#0B1120" stroke="#64748B" stroke-width="4"/>
+  <ellipse cx="815" cy="385" rx="24" ry="64" fill="url(#lensGlass)" stroke="#F59E0B" stroke-width="1.5" opacity="0.85"/>
+  <!-- Baseplate & Matte Rods -->
+  <rect x="405" y="518" width="420" height="20" rx="8" fill="#1E293B" stroke="#475569" stroke-width="2"/>
+  <rect x="520" y="538" width="160" height="24" rx="6" fill="#0B1120" stroke="#64748B" stroke-width="2"/>
+  <!-- Tripod Mount Neck -->
+  <rect x="572" y="562" width="56" height="42" rx="6" fill="#1E293B"/>
+</svg>

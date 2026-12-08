@@ -1,9 +1,9 @@
-import Image from "next/image";
+import HeroCard from "@/component/HeroCard";
 
 export default function Home() {
   return (
-     <div>
-      <h1>Welcome to Frontend </h1>
-     </div>
+    <main className="flex-1">
+      <HeroCard />
+    </main>
   );
 }
