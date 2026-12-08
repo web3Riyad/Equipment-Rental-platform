@@ -2,7 +2,8 @@
 
 import React, { useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { authClient, useSession } from "../../lib/auth-client";
 
 export interface NavbarUser {
   name?: string;
@@ -47,7 +48,11 @@ const getServerThemeSnapshot = (): "light" | "dark" => "light";
 
 const Navbar: React.FC<NavbarProps> = ({ user = null, onLogout }) => {
   const pathname = usePathname();
+  const router = useRouter();
+  const { data: session, isPending, refetch } = useSession();
+  const currentUser = user ?? session?.user ?? null;
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
   const theme = useSyncExternalStore(
     subscribeToTheme,
     getThemeSnapshot,
@@ -70,10 +75,20 @@ const Navbar: React.FC<NavbarProps> = ({ user = null, onLogout }) => {
     return pathname.startsWith(href);
   };
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
     setMobileMenuOpen(false);
     if (onLogout) {
       onLogout();
+      return;
+    }
+    setIsLoggingOut(true);
+    try {
+      await authClient.signOut();
+      await refetch();
+      router.push("/signin");
+      router.refresh();
+    } finally {
+      setIsLoggingOut(false);
     }
   };
 
@@ -175,7 +190,9 @@ const Navbar: React.FC<NavbarProps> = ({ user = null, onLogout }) => {
             )}
           </button>
 
-          {user ? (
+          {!user && isPending ? (
+            <span className="loading loading-spinner loading-sm text-primary" />
+          ) : currentUser ? (
             <>
               <Link
                 href="/dashboard"
@@ -188,9 +205,10 @@ const Navbar: React.FC<NavbarProps> = ({ user = null, onLogout }) => {
               <button
                 type="button"
                 onClick={handleLogout}
+                disabled={isLoggingOut}
                 className="btn btn-ghost btn-sm text-error hover:bg-error/10"
               >
-                Logout
+                {isLoggingOut ? "Logging out..." : "Logout"}
               </button>
             </>
           ) : (
@@ -201,13 +219,13 @@ const Navbar: React.FC<NavbarProps> = ({ user = null, onLogout }) => {
                   isActive("/signin") ? "btn-neutral" : "btn-ghost"
                 }`}
               >
-                signin
+                Sign In
               </Link>
               <Link
                 href="/signup"
                 className="btn btn-primary btn-sm"
               >
-                signup
+                Sign Up
               </Link>
             </>
           )}
@@ -325,7 +343,11 @@ const Navbar: React.FC<NavbarProps> = ({ user = null, onLogout }) => {
           </ul>
 
           <div className="mt-3 flex flex-col gap-2 border-t border-base-300 pt-3">
-            {user ? (
+            {!user && isPending ? (
+              <div className="flex justify-center py-2">
+                <span className="loading loading-spinner loading-sm text-primary" />
+              </div>
+            ) : currentUser ? (
               <>
                 <Link
                   href="/dashboard"
@@ -337,9 +359,10 @@ const Navbar: React.FC<NavbarProps> = ({ user = null, onLogout }) => {
                 <button
                   type="button"
                   onClick={handleLogout}
+                  disabled={isLoggingOut}
                   className="btn btn-outline btn-error btn-sm w-full"
                 >
-                  Logout
+                  {isLoggingOut ? "Logging out..." : "Logout"}
                 </button>
               </>
             ) : (
@@ -349,14 +372,14 @@ const Navbar: React.FC<NavbarProps> = ({ user = null, onLogout }) => {
                   onClick={() => setMobileMenuOpen(false)}
                   className="btn btn-ghost btn-sm w-full"
                 >
-                  signin
+                  Sign In
                 </Link>
                 <Link
                   href="/signup"
                   onClick={() => setMobileMenuOpen(false)}
                   className="btn btn-primary btn-sm w-full"
                 >
-                  signup
+                  Sign Up
                 </Link>
               </>
             )}
