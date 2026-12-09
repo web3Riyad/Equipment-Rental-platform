@@ -73,7 +73,7 @@ const HeroContent: React.FC = () => {
         </Link>
 
         <Link
-          href="/how-it-works"
+          href="/#how-it-works"
           className="inline-flex items-center justify-center rounded-xl border border-[#FFF7ED]/30 bg-white/5 px-6 py-3.5 text-sm font-semibold text-[#FFF7ED] transition-all hover:border-[#FFF7ED]/60 hover:bg-white/10"
         >
           How it works

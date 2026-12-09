@@ -122,8 +122,9 @@ const StepIcon: React.FC<{ id: string }> = ({ id }) => {
 const HowItWorksSection: React.FC = () => {
   return (
     <section
+      id="how-it-works"
       aria-label="How it works"
-      className="bg-[#FFF7ED] py-16 text-[#0F172A] transition-colors sm:py-20 dark:bg-[#0B1120] dark:text-[#FFF7ED]"
+      className="scroll-mt-16 bg-[#FFF7ED] py-16 text-[#0F172A] transition-colors sm:py-20 dark:bg-[#0B1120] dark:text-[#FFF7ED]"
     >
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         {/* Section Header */}
