@@ -264,7 +264,7 @@ app.get('/api/users/profile', async (req, res) => {
 
 app.patch('/api/users/profile', async (req, res) => {
   try {
-    const { email, name, image, phone, address } = req.body || {};
+    const { email, name, image, phone, address, role } = req.body || {};
     if (!email || typeof email !== 'string') {
       return res.status(400).json({ success: false, message: 'Email is required' });
     }
@@ -276,6 +276,9 @@ app.patch('/api/users/profile', async (req, res) => {
     if (typeof image === 'string') updateFields.image = image.trim();
     if (typeof phone === 'string') updateFields.phone = phone.trim();
     if (typeof address === 'string') updateFields.address = address.trim();
+    if (role === 'Customer' || role === 'Owner') {
+      updateFields.role = role;
+    }
 
     await usersCollection.updateOne(
       { email: email.trim() },
@@ -288,6 +291,234 @@ app.patch('/api/users/profile', async (req, res) => {
   } catch (err) {
     console.error('Error updating profile:', err);
     res.status(500).json({ success: false, message: 'Failed to update profile' });
+  }
+});
+
+// Owner Dashboard: Add Equipment (default status: Pending)
+app.post('/api/equipment', async (req, res) => {
+  try {
+    const body = req.body || {};
+    const {
+      name,
+      description,
+      category,
+      location,
+      rentalPrice,
+      currency = 'BDT',
+      rentalType,
+      availableQuantity,
+      condition,
+      brand,
+      model,
+      image,
+      termsAndConditions,
+      owner,
+    } = body;
+
+    if (!name || !category || !location || !rentalPrice || !owner?.email) {
+      return res.status(400).json({
+        success: false,
+        message: 'Missing required equipment fields or owner information',
+      });
+    }
+
+    const now = new Date();
+    const doc = {
+      name: String(name).trim(),
+      description: String(description || '').trim(),
+      category: String(category).trim(),
+      location: String(location).trim(),
+      rentalPrice: Number(rentalPrice),
+      currency: String(currency || 'BDT'),
+      rentalType: String(rentalType || 'Daily'),
+      availableQuantity: Math.max(0, Number(availableQuantity) || 1),
+      condition: String(condition || 'Good').trim(),
+      brand: String(brand || '').trim(),
+      model: String(model || '').trim(),
+      image: String(image || '').trim(),
+      termsAndConditions: String(termsAndConditions || '').trim(),
+      status: 'Pending',
+      owner: {
+        name: String(owner.name || '').trim(),
+        email: String(owner.email).trim(),
+        image: String(owner.image || '').trim(),
+      },
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    const result = await equipmentCollection.insertOne(doc);
+    res.status(201).json({
+      success: true,
+      data: { ...doc, _id: result.insertedId },
+      message: 'Equipment submitted for approval',
+    });
+  } catch (err) {
+    console.error('Error adding equipment:', err);
+    res.status(500).json({ success: false, message: 'Failed to add equipment' });
+  }
+});
+
+// Owner Dashboard: My Equipment + Owner Analytics
+app.get('/api/equipment/owner', async (req, res) => {
+  try {
+    const { email = '' } = req.query;
+    if (typeof email !== 'string' || !email.trim()) {
+      return res.status(400).json({ success: false, message: 'Owner email is required' });
+    }
+
+    const cleanEmail = email.trim();
+    const [items, ownerBookings] = await Promise.all([
+      equipmentCollection
+        .find({ 'owner.email': cleanEmail })
+        .sort({ createdAt: -1 })
+        .toArray(),
+      bookingsCollection
+        .find({ $or: [{ ownerEmail: cleanEmail }, { 'owner.email': cleanEmail }] })
+        .sort({ createdAt: -1 })
+        .toArray(),
+    ]);
+
+    const completedBookings = ownerBookings.filter(
+      (b) => b.bookingStatus === 'Completed' || b.paymentStatus === 'Paid'
+    );
+    const totalEarnings = completedBookings.reduce(
+      (sum, b) => sum + (Number(b.totalAmount) || 0),
+      0
+    );
+
+    const now = new Date();
+    const currentMonth = now.getMonth();
+    const currentYear = now.getFullYear();
+    const monthlyEarnings = completedBookings
+      .filter((b) => {
+        const d = new Date(b.createdAt || b.bookingDate || 0);
+        return d.getMonth() === currentMonth && d.getFullYear() === currentYear;
+      })
+      .reduce((sum, b) => sum + (Number(b.totalAmount) || 0), 0);
+
+    // Last 6 months earnings breakdown for chart
+    const monthlyBreakdown = Array.from({ length: 6 }).map((_, idx) => {
+      const target = new Date(currentYear, currentMonth - (5 - idx), 1);
+      const label = target.toLocaleString('en-US', { month: 'short' });
+      const amount = completedBookings
+        .filter((b) => {
+          const d = new Date(b.createdAt || b.bookingDate || 0);
+          return (
+            d.getMonth() === target.getMonth() &&
+            d.getFullYear() === target.getFullYear()
+          );
+        })
+        .reduce((sum, b) => sum + (Number(b.totalAmount) || 0), 0);
+      return { label, amount };
+    });
+
+    res.json({
+      success: true,
+      data: items,
+      analytics: {
+        totalListed: items.length,
+        approvedCount: items.filter((i) => i.status === 'Approved').length,
+        pendingCount: items.filter((i) => i.status === 'Pending').length,
+        completedRentals: completedBookings.length,
+        totalEarnings,
+        monthlyEarnings,
+        monthlyBreakdown,
+      },
+    });
+  } catch (err) {
+    console.error('Error fetching owner equipment:', err);
+    res.status(500).json({ success: false, message: 'Failed to fetch owner equipment' });
+  }
+});
+
+// Owner Dashboard: Update Equipment
+app.patch('/api/equipment/:id', async (req, res) => {
+  try {
+    const { id } = req.params;
+    if (!ObjectId.isValid(id)) {
+      return res.status(400).json({ success: false, message: 'Invalid equipment ID' });
+    }
+
+    const allowed = [
+      'name',
+      'description',
+      'category',
+      'location',
+      'rentalPrice',
+      'rentalType',
+      'availableQuantity',
+      'condition',
+      'brand',
+      'model',
+      'image',
+      'termsAndConditions',
+    ];
+    const updates = { updatedAt: new Date() };
+    for (const key of allowed) {
+      if (req.body?.[key] !== undefined) {
+        updates[key] =
+          key === 'rentalPrice' || key === 'availableQuantity'
+            ? Number(req.body[key])
+            : String(req.body[key]).trim();
+      }
+    }
+
+    const result = await equipmentCollection.findOneAndUpdate(
+      { _id: new ObjectId(id) },
+      { $set: updates },
+      { returnDocument: 'after' }
+    );
+
+    if (!result) {
+      return res.status(404).json({ success: false, message: 'Equipment not found' });
+    }
+
+    res.json({ success: true, data: result, message: 'Equipment updated successfully' });
+  } catch (err) {
+    console.error('Error updating equipment:', err);
+    res.status(500).json({ success: false, message: 'Failed to update equipment' });
+  }
+});
+
+// Owner Dashboard: Delete Equipment
+app.delete('/api/equipment/:id', async (req, res) => {
+  try {
+    const { id } = req.params;
+    if (!ObjectId.isValid(id)) {
+      return res.status(400).json({ success: false, message: 'Invalid equipment ID' });
+    }
+
+    const result = await equipmentCollection.deleteOne({ _id: new ObjectId(id) });
+    if (result.deletedCount === 0) {
+      return res.status(404).json({ success: false, message: 'Equipment not found' });
+    }
+
+    res.json({ success: true, message: 'Equipment deleted successfully' });
+  } catch (err) {
+    console.error('Error deleting equipment:', err);
+    res.status(500).json({ success: false, message: 'Failed to delete equipment' });
+  }
+});
+
+// Owner Dashboard: My Equipment Rentals
+app.get('/api/bookings/owner', async (req, res) => {
+  try {
+    const { email = '' } = req.query;
+    if (typeof email !== 'string' || !email.trim()) {
+      return res.status(400).json({ success: false, message: 'Owner email is required' });
+    }
+
+    const cleanEmail = email.trim();
+    const bookings = await bookingsCollection
+      .find({ $or: [{ ownerEmail: cleanEmail }, { 'owner.email': cleanEmail }] })
+      .sort({ createdAt: -1 })
+      .toArray();
+
+    res.json({ success: true, data: bookings });
+  } catch (err) {
+    console.error('Error fetching owner bookings:', err);
+    res.status(500).json({ success: false, message: 'Failed to fetch owner rentals' });
   }
 });
 

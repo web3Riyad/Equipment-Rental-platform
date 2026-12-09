@@ -5,13 +5,36 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { signIn, signUp } from "../../../lib/auth-client";
 
+const API_BASE_URL =
+  process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
+
+type AccountRole = "Customer" | "Owner";
+
 interface ToastState {
   type: "success" | "error";
   message: string;
 }
 
+const ROLE_OPTIONS: {
+  role: AccountRole;
+  title: string;
+  subtitle: string;
+}[] = [
+  {
+    role: "Customer",
+    title: "CUSTOMER",
+    subtitle: "Rent equipment for projects",
+  },
+  {
+    role: "Owner",
+    title: "OWNER",
+    subtitle: "List & manage your gear",
+  },
+];
+
 const SignUpPage = () => {
   const router = useRouter();
+  const [accountType, setAccountType] = useState<AccountRole>("Customer");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [photoUrl, setPhotoUrl] = useState("");
@@ -98,6 +121,22 @@ const SignUpPage = () => {
         return;
       }
 
+      // Persist selected role (Customer or Owner) in MongoDB user profile
+      try {
+        await fetch(`${API_BASE_URL}/api/users/profile`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            email: email.trim(),
+            name: name.trim(),
+            image: photoUrl.trim() || "",
+            role: accountType,
+          }),
+        });
+      } catch {
+        // Non-blocking if backend is temporarily offline
+      }
+
       showToast("success", "Registration successful! Redirecting...");
       setTimeout(() => {
         router.push("/");
@@ -136,7 +175,7 @@ const SignUpPage = () => {
   };
 
   return (
-    <main className="flex flex-1 items-center justify-center bg-base-200 px-4 py-12 sm:px-6 lg:px-8">
+    <main className="flex flex-1 flex-col lg:flex-row">
       {/* Toast Notification */}
       {toast && (
         <div className="toast toast-top toast-end z-50">
@@ -151,214 +190,336 @@ const SignUpPage = () => {
         </div>
       )}
 
-      <div className="card w-full max-w-md border border-base-300 bg-base-100 shadow-xl">
-        <div className="card-body gap-5 p-6 sm:p-8">
-          {/* Header */}
-          <div className="text-center">
-            <h1 className="text-2xl font-bold tracking-tight text-base-content sm:text-3xl">
-              Create an Account
-            </h1>
-            <p className="mt-1.5 text-sm text-base-content/70">
-              Join EquipRent to rent or list equipment with ease.
-            </p>
-          </div>
-
-          {/* Inline Error Alert */}
-          {errorMessage && (
-            <div role="alert" className="alert alert-error text-sm">
+      {/* Left Brand Panel */}
+      <section
+        aria-label="EquipRent registration overview"
+        className="flex w-full flex-col justify-between bg-[#0F172A] px-6 py-10 text-[#FFF7ED] sm:px-10 lg:w-[38%] lg:px-12 lg:py-14"
+        style={{
+          backgroundImage:
+            "repeating-linear-gradient(-45deg, rgba(255,255,255,0.018) 0px, rgba(255,255,255,0.018) 1px, transparent 1px, transparent 10px)",
+        }}
+      >
+        <div>
+          <Link
+            href="/"
+            className="inline-flex items-center gap-2.5 text-xl font-bold tracking-tight text-[#FFF7ED]"
+          >
+            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-[#F59E0B] to-[#F97316] text-[#0F172A]">
               <svg
                 xmlns="http://www.w3.org/2000/svg"
-                className="h-5 w-5 shrink-0"
-                fill="none"
                 viewBox="0 0 24 24"
+                fill="none"
                 stroke="currentColor"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className="h-5 w-5"
+                aria-hidden="true"
               >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth="2"
-                  d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z"
-                />
+                <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" />
               </svg>
-              <span>{errorMessage}</span>
-            </div>
-          )}
+            </span>
+            <span>
+              Equip<span className="text-[#F59E0B]">Rent</span>
+            </span>
+          </Link>
 
-          {/* Registration Form */}
-          <form onSubmit={handleSignUp} className="space-y-4" noValidate>
-            <div className="form-control">
-              <label htmlFor="name" className="label">
-                <span className="label-text font-medium">Full Name</span>
-              </label>
-              <input
-                id="name"
-                type="text"
-                autoComplete="name"
-                placeholder="John Doe"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                required
-                disabled={isLoading || isGoogleLoading}
-                className="input input-bordered w-full focus:input-primary"
-              />
+          <h1 className="mt-8 text-3xl leading-tight font-extrabold tracking-tight sm:text-4xl">
+            Join the equipment marketplace.
+          </h1>
+
+          <p className="mt-4 text-sm leading-relaxed text-slate-300 sm:text-base">
+            Create one account to browse verified equipment, book rentals with
+            secure payments, or list your own gear for income.
+          </p>
+
+          <ul className="mt-8 space-y-4 text-sm text-slate-200">
+            <li className="flex items-center gap-3">
+              <span className="text-xs font-bold text-[#F59E0B]">01</span>
+              <span>Browse verified equipment across 6 categories</span>
+            </li>
+            <li className="flex items-center gap-3">
+              <span className="text-xs font-bold text-[#F59E0B]">02</span>
+              <span>Book rentals with secure Stripe checkout</span>
+            </li>
+            <li className="flex items-center gap-3">
+              <span className="text-xs font-bold text-[#F59E0B]">03</span>
+              <span>Manage bookings, favorites, or listings</span>
+            </li>
+          </ul>
+        </div>
+
+        <div className="mt-10 rounded-xl border border-[#F59E0B]/25 bg-white/[0.04] p-4">
+          <p className="text-[11px] font-bold tracking-widest text-[#F59E0B] uppercase">
+            SELF-REGISTRATION
+          </p>
+          <p className="mt-1.5 text-xs leading-relaxed text-slate-300">
+            Available for Customers and Equipment Owners. Admin accounts are
+            assigned separately.
+          </p>
+        </div>
+      </section>
+
+      {/* Right Form Panel */}
+      <section className="flex flex-1 flex-col justify-center bg-[#FFF7ED] px-4 py-10 text-[#0F172A] transition-colors sm:px-8 lg:px-14 dark:bg-[#0B1120] dark:text-[#FFF7ED]">
+        <div className="mx-auto w-full max-w-2xl">
+          <p className="mb-3 text-xs font-bold tracking-[0.18em] text-[#F97316] uppercase dark:text-[#F59E0B]">
+            CREATE YOUR EQUIPRENT ACCOUNT
+          </p>
+
+          <div className="rounded-2xl border border-[#0F172A]/10 bg-white p-6 shadow-xl sm:p-8 dark:border-white/10 dark:bg-[#0F172A]">
+            <h2 className="text-2xl font-extrabold tracking-tight">
+              Create your account
+            </h2>
+            <p className="mt-1 text-sm text-[#0F172A]/70 dark:text-slate-300">
+              For Customers and Equipment Owners
+            </p>
+
+            {/* Account Type Selector */}
+            <div className="mt-5">
+              <p className="mb-2 text-xs font-semibold text-[#0F172A]/80 dark:text-slate-300">
+                Choose your account type
+              </p>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                {ROLE_OPTIONS.map((opt) => {
+                  const selected = accountType === opt.role;
+                  return (
+                    <button
+                      key={opt.role}
+                      type="button"
+                      onClick={() => setAccountType(opt.role)}
+                      className={`rounded-xl border p-3.5 text-left transition-all ${
+                        selected
+                          ? "border-[#F59E0B] bg-[#F59E0B]/10 ring-1 ring-[#F59E0B]"
+                          : "border-[#0F172A]/15 hover:border-[#F59E0B]/50 dark:border-white/15"
+                      }`}
+                    >
+                      <p
+                        className={`text-xs font-bold tracking-wider uppercase ${
+                          selected
+                            ? "text-[#F97316] dark:text-[#F59E0B]"
+                            : "text-[#0F172A] dark:text-[#FFF7ED]"
+                        }`}
+                      >
+                        {opt.title}
+                      </p>
+                      <p className="mt-1 text-xs text-[#0F172A]/70 dark:text-slate-300">
+                        {opt.subtitle}
+                      </p>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
-            <div className="form-control">
-              <label htmlFor="email" className="label">
-                <span className="label-text font-medium">Email Address</span>
-              </label>
-              <input
-                id="email"
-                type="email"
-                autoComplete="email"
-                placeholder="you@example.com"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                required
-                disabled={isLoading || isGoogleLoading}
-                className="input input-bordered w-full focus:input-primary"
-              />
-            </div>
+            {/* Inline Error Alert */}
+            {errorMessage && (
+              <div role="alert" className="alert alert-error mt-5 text-sm">
+                <span>{errorMessage}</span>
+              </div>
+            )}
 
-            <div className="form-control">
-              <label htmlFor="photoUrl" className="label">
-                <span className="label-text font-medium">Photo URL</span>
-              </label>
-              <input
-                id="photoUrl"
-                type="url"
-                placeholder="https://example.com/avatar.jpg"
-                value={photoUrl}
-                onChange={(e) => setPhotoUrl(e.target.value)}
-                disabled={isLoading || isGoogleLoading}
-                className="input input-bordered w-full focus:input-primary"
-              />
-            </div>
+            {/* Registration Form */}
+            <form onSubmit={handleSignUp} className="mt-5 space-y-4" noValidate>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div className="form-control">
+                  <label htmlFor="name" className="label">
+                    <span className="label-text text-xs font-semibold">
+                      Full name
+                    </span>
+                  </label>
+                  <input
+                    id="name"
+                    type="text"
+                    autoComplete="name"
+                    placeholder="Enter your full name"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    required
+                    disabled={isLoading || isGoogleLoading}
+                    className="input input-bordered w-full text-sm focus:input-warning"
+                  />
+                </div>
 
-            <div className="form-control">
-              <label htmlFor="password" className="label">
-                <span className="label-text font-medium">Password</span>
-              </label>
-              <div className="relative">
-                <input
-                  id="password"
-                  type={showPassword ? "text" : "password"}
-                  autoComplete="new-password"
-                  placeholder="Create a strong password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  required
-                  disabled={isLoading || isGoogleLoading}
-                  className="input input-bordered w-full pr-12 focus:input-primary"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((prev) => !prev)}
-                  aria-label={showPassword ? "Hide password" : "Show password"}
-                  className="btn btn-ghost btn-xs absolute top-1/2 right-2 -translate-y-1/2 text-base-content/60"
-                >
-                  {showPassword ? "Hide" : "Show"}
-                </button>
+                <div className="form-control">
+                  <label htmlFor="email" className="label">
+                    <span className="label-text text-xs font-semibold">
+                      Email address
+                    </span>
+                  </label>
+                  <input
+                    id="email"
+                    type="email"
+                    autoComplete="email"
+                    placeholder="you@example.com"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    required
+                    disabled={isLoading || isGoogleLoading}
+                    className="input input-bordered w-full text-sm focus:input-warning"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div className="form-control">
+                  <label htmlFor="photoUrl" className="label">
+                    <span className="label-text text-xs font-semibold">
+                      Photo URL
+                    </span>
+                  </label>
+                  <input
+                    id="photoUrl"
+                    type="url"
+                    placeholder="https://i.ibb.co/..."
+                    value={photoUrl}
+                    onChange={(e) => setPhotoUrl(e.target.value)}
+                    disabled={isLoading || isGoogleLoading}
+                    className="input input-bordered w-full text-sm focus:input-warning"
+                  />
+                </div>
+
+                <div className="form-control">
+                  <label htmlFor="password" className="label">
+                    <span className="label-text text-xs font-semibold">
+                      Create password
+                    </span>
+                  </label>
+                  <div className="relative">
+                    <input
+                      id="password"
+                      type={showPassword ? "text" : "password"}
+                      autoComplete="new-password"
+                      placeholder="At least 6 characters"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      required
+                      disabled={isLoading || isGoogleLoading}
+                      className="input input-bordered w-full pr-12 text-sm focus:input-warning"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((prev) => !prev)}
+                      aria-label={
+                        showPassword ? "Hide password" : "Show password"
+                      }
+                      className="btn btn-ghost btn-xs absolute top-1/2 right-2 -translate-y-1/2 text-base-content/60"
+                    >
+                      {showPassword ? "Hide" : "Show"}
+                    </button>
+                  </div>
+                </div>
               </div>
 
               {/* Password Requirements Checklist */}
-              <ul className="mt-2 space-y-1 text-xs">
-                <li
+              <div className="flex flex-wrap gap-x-5 gap-y-1 text-xs">
+                <span
                   className={
-                    hasMinLength ? "text-success" : "text-base-content/60"
+                    hasMinLength
+                      ? "font-medium text-emerald-600 dark:text-emerald-400"
+                      : "text-[#0F172A]/60 dark:text-slate-400"
                   }
                 >
                   {hasMinLength ? "✓" : "•"} At least 6 characters
-                </li>
-                <li
+                </span>
+                <span
                   className={
-                    hasUppercase ? "text-success" : "text-base-content/60"
+                    hasUppercase
+                      ? "font-medium text-emerald-600 dark:text-emerald-400"
+                      : "text-[#0F172A]/60 dark:text-slate-400"
                   }
                 >
-                  {hasUppercase ? "✓" : "•"} At least one uppercase letter (A-Z)
-                </li>
-                <li
+                  {hasUppercase ? "✓" : "•"} 1 uppercase letter (A-Z)
+                </span>
+                <span
                   className={
-                    hasLowercase ? "text-success" : "text-base-content/60"
+                    hasLowercase
+                      ? "font-medium text-emerald-600 dark:text-emerald-400"
+                      : "text-[#0F172A]/60 dark:text-slate-400"
                   }
                 >
-                  {hasLowercase ? "✓" : "•"} At least one lowercase letter (a-z)
-                </li>
-              </ul>
+                  {hasLowercase ? "✓" : "•"} 1 lowercase letter (a-z)
+                </span>
+              </div>
+
+              <button
+                type="submit"
+                disabled={isLoading || isGoogleLoading}
+                className="w-full rounded-xl bg-[#0F172A] px-6 py-3 text-sm font-semibold text-[#FFF7ED] shadow-sm transition-colors hover:bg-[#F59E0B] hover:text-[#0F172A] disabled:opacity-60 dark:bg-[#F59E0B] dark:text-[#0F172A] dark:hover:bg-[#F97316] dark:hover:text-[#FFF7ED]"
+              >
+                {isLoading ? "Creating account..." : "Create account"}
+              </button>
+            </form>
+
+            <div className="divider my-4 text-xs text-[#0F172A]/40 dark:text-slate-500">
+              OR
             </div>
 
+            {/* Google Social Sign Up */}
             <button
-              type="submit"
+              type="button"
+              onClick={handleGoogleSignUp}
               disabled={isLoading || isGoogleLoading}
-              className="btn btn-primary w-full"
+              className="btn btn-outline w-full gap-2 border-[#0F172A]/15 hover:border-[#F59E0B] hover:bg-[#FFF7ED] hover:text-[#0F172A] dark:border-white/15 dark:hover:bg-white/5 dark:hover:text-[#FFF7ED]"
             >
-              {isLoading ? (
+              {isGoogleLoading ? (
                 <>
                   <span className="loading loading-spinner loading-sm" />
-                  Creating account...
+                  Connecting to Google...
                 </>
               ) : (
-                "Register"
+                <>
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    viewBox="0 0 24 24"
+                    className="h-5 w-5"
+                    aria-hidden="true"
+                  >
+                    <path
+                      fill="#EA4335"
+                      d="M12 5.04c1.94 0 3.68.67 5.05 1.97l3.77-3.77C18.52 1.19 15.54 0 12 0 7.31 0 3.26 2.69 1.28 6.6l4.41 3.42C6.73 6.99 9.15 5.04 12 5.04z"
+                    />
+                    <path
+                      fill="#4285F4"
+                      d="M23.49 12.27c0-.79-.07-1.55-.2-2.27H12v4.51h6.47c-.29 1.48-1.14 2.74-2.4 3.59l3.87 3c2.26-2.08 3.55-5.15 3.55-8.83z"
+                    />
+                    <path
+                      fill="#FBBC05"
+                      d="M5.69 14.02c-.24-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29L1.28 6.02C.47 7.64 0 9.46 0 11.73s.47 4.09 1.28 5.71l4.41-3.42z"
+                    />
+                    <path
+                      fill="#34A853"
+                      d="M12 24c3.24 0 5.96-1.07 7.95-2.91l-3.87-3c-1.07.72-2.45 1.15-4.08 1.15-3.13 0-5.78-2.11-6.73-4.96l-4.41 3.42C2.74 21.31 6.99 24 12 24z"
+                    />
+                  </svg>
+                  Continue with Google (Customer)
+                </>
               )}
             </button>
-          </form>
 
-          <div className="divider my-0 text-xs text-base-content/50">OR</div>
+            <p className="mt-4 text-sm text-[#0F172A]/70 dark:text-slate-300">
+              Already have an account?{" "}
+              <Link
+                href="/signin"
+                className="font-semibold text-[#F97316] hover:underline dark:text-[#F59E0B]"
+              >
+                Sign in
+              </Link>
+            </p>
 
-          {/* Google Social Sign Up */}
-          <button
-            type="button"
-            onClick={handleGoogleSignUp}
-            disabled={isLoading || isGoogleLoading}
-            className="btn btn-outline w-full gap-2 border-base-300 hover:bg-base-200 hover:text-base-content"
-          >
-            {isGoogleLoading ? (
-              <>
-                <span className="loading loading-spinner loading-sm" />
-                Connecting to Google...
-              </>
-            ) : (
-              <>
-                <svg
-                  xmlns="http://www.w3.org/2000/svg"
-                  viewBox="0 0 24 24"
-                  className="h-5 w-5"
-                  aria-hidden="true"
-                >
-                  <path
-                    fill="#EA4335"
-                    d="M12 5.04c1.94 0 3.68.67 5.05 1.97l3.77-3.77C18.52 1.19 15.54 0 12 0 7.31 0 3.26 2.69 1.28 6.6l4.41 3.42C6.73 6.99 9.15 5.04 12 5.04z"
-                  />
-                  <path
-                    fill="#4285F4"
-                    d="M23.49 12.27c0-.79-.07-1.55-.2-2.27H12v4.51h6.47c-.29 1.48-1.14 2.74-2.4 3.59l3.87 3c2.26-2.08 3.55-5.15 3.55-8.83z"
-                  />
-                  <path
-                    fill="#FBBC05"
-                    d="M5.69 14.02c-.24-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29L1.28 6.02C.47 7.64 0 9.46 0 11.73s.47 4.09 1.28 5.71l4.41-3.42z"
-                  />
-                  <path
-                    fill="#34A853"
-                    d="M12 24c3.24 0 5.96-1.07 7.95-2.91l-3.87-3c-1.07.72-2.45 1.15-4.08 1.15-3.13 0-5.78-2.11-6.73-4.96l-4.41 3.42C2.74 21.31 6.99 24 12 24z"
-                  />
-                </svg>
-                Continue with Google
-              </>
-            )}
-          </button>
-
-          {/* Link to Login Page */}
-          <p className="text-center text-sm text-base-content/70">
-            Already have an account?{" "}
-            <Link
-              href="/signin"
-              className="link link-primary font-semibold no-underline hover:underline"
-            >
-              Login here
-            </Link>
-          </p>
+            {/* Role Assignment Info Box */}
+            <div className="mt-5 rounded-xl border border-[#0F172A]/10 bg-[#FFF7ED]/70 p-3.5 dark:border-white/10 dark:bg-white/[0.03]">
+              <p className="text-[11px] font-bold tracking-wider text-[#F97316] uppercase dark:text-[#F59E0B]">
+                ROLE ASSIGNMENT
+              </p>
+              <p className="mt-1 text-xs leading-relaxed text-[#0F172A]/70 dark:text-slate-300">
+                Your selected account type ({accountType}) is saved with your
+                profile. Google sign-up assigns the Customer role by default.
+              </p>
+            </div>
+          </div>
         </div>
-      </div>
+      </section>
     </main>
   );
 };
