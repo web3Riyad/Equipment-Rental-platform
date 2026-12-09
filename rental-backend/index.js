@@ -4,6 +4,11 @@ dns.setServers(['1.1.1.1', '8.8.8.8']);
 import express from 'express';
 import 'dotenv/config';
 import { MongoClient, ObjectId } from 'mongodb';
+import Stripe from 'stripe';
+
+const stripe = process.env.STRIPE_SECRET_KEY
+  ? new Stripe(process.env.STRIPE_SECRET_KEY)
+  : null;
 
 const app = express();
 const port = process.env.PORT || 5000;
@@ -840,6 +845,229 @@ app.get('/api/admin/bookings', async (req, res) => {
   } catch (err) {
     console.error('Error fetching all rentals:', err);
     res.status(500).json({ success: false, message: 'Failed to fetch all rentals' });
+  }
+});
+
+// Stripe Payment: Create Checkout Session & Pending Booking
+app.post('/api/payments/create-checkout-session', async (req, res) => {
+  try {
+    if (!stripe) {
+      return res.status(500).json({
+        success: false,
+        message: 'Stripe is not configured on the server (missing STRIPE_SECRET_KEY).',
+      });
+    }
+
+    const {
+      equipmentId,
+      equipmentName,
+      rentalStartDate,
+      rentalEndDate,
+      requiredQuantity = 1,
+      contactNumber,
+      deliveryAddress,
+      additionalNotes = '',
+      totalAmount,
+      currency = 'BDT',
+      customerName,
+      customerEmail,
+      ownerName,
+      ownerEmail,
+    } = req.body || {};
+
+    if (!equipmentId || !ObjectId.isValid(equipmentId) || !customerEmail || !totalAmount) {
+      return res.status(400).json({
+        success: false,
+        message: 'Missing required booking or payment information.',
+      });
+    }
+
+    const item = await equipmentCollection.findOne({ _id: new ObjectId(equipmentId) });
+    if (!item) {
+      return res.status(404).json({ success: false, message: 'Equipment not found.' });
+    }
+
+    const qty = Math.max(1, Number(requiredQuantity) || 1);
+    if (item.availableQuantity < qty) {
+      return res.status(400).json({
+        success: false,
+        message: `Only ${item.availableQuantity} unit(s) available.`,
+      });
+    }
+
+    const now = new Date();
+    const bookingDoc = {
+      equipmentId: String(equipmentId),
+      equipmentName: String(equipmentName || item.name),
+      rentalStartDate: String(rentalStartDate),
+      rentalEndDate: String(rentalEndDate),
+      requiredQuantity: qty,
+      contactNumber: String(contactNumber || ''),
+      deliveryAddress: String(deliveryAddress || ''),
+      additionalNotes: String(additionalNotes || ''),
+      totalAmount: Number(totalAmount),
+      currency: String(currency || item.currency || 'BDT'),
+      customerName: String(customerName || ''),
+      customerEmail: String(customerEmail).trim(),
+      ownerName: String(ownerName || item.owner?.name || ''),
+      ownerEmail: String(ownerEmail || item.owner?.email || ''),
+      paymentStatus: 'Pending',
+      bookingStatus: 'Pending',
+      bookingDate: now,
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    const bookingResult = await bookingsCollection.insertOne(bookingDoc);
+    const bookingId = bookingResult.insertedId.toString();
+
+    const clientUrl =
+      req.headers.origin || process.env.CLIENT_URL || 'http://localhost:3000';
+    const stripeCurrency = String(bookingDoc.currency || 'bdt').toLowerCase();
+
+    const session = await stripe.checkout.sessions.create({
+      payment_method_types: ['card'],
+      mode: 'payment',
+      customer_email: bookingDoc.customerEmail,
+      line_items: [
+        {
+          price_data: {
+            currency: stripeCurrency,
+            product_data: {
+              name: bookingDoc.equipmentName,
+              description: `Rental: ${bookingDoc.rentalStartDate} to ${bookingDoc.rentalEndDate} (Qty: ${qty})`,
+            },
+            unit_amount: Math.round(bookingDoc.totalAmount * 100),
+          },
+          quantity: 1,
+        },
+      ],
+      metadata: {
+        bookingId,
+        equipmentId: String(equipmentId),
+        customerEmail: bookingDoc.customerEmail,
+      },
+      success_url: `${clientUrl}/payment/success?session_id={CHECKOUT_SESSION_ID}&bookingId=${bookingId}`,
+      cancel_url: `${clientUrl}/payment?equipmentId=${equipmentId}&cancelled=true`,
+    });
+
+    res.json({
+      success: true,
+      url: session.url,
+      sessionId: session.id,
+      bookingId,
+    });
+  } catch (err) {
+    console.error('Error creating Stripe checkout session:', err);
+    res.status(500).json({
+      success: false,
+      message: err?.message || 'Failed to create Stripe checkout session',
+    });
+  }
+});
+
+// Stripe Payment: Verify Session, Update Booking & Record Payment
+app.post('/api/payments/verify-session', async (req, res) => {
+  try {
+    if (!stripe) {
+      return res.status(500).json({
+        success: false,
+        message: 'Stripe is not configured on the server.',
+      });
+    }
+
+    const { sessionId, bookingId } = req.body || {};
+    if (!sessionId || !bookingId || !ObjectId.isValid(bookingId)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Valid sessionId and bookingId are required.',
+      });
+    }
+
+    const session = await stripe.checkout.sessions.retrieve(sessionId);
+    if (!session || session.payment_status !== 'paid') {
+      return res.status(400).json({
+        success: false,
+        message: 'Payment has not been completed.',
+      });
+    }
+
+    const transactionId =
+      typeof session.payment_intent === 'string'
+        ? session.payment_intent
+        : session.id;
+
+    const existingPayment = await paymentsCollection.findOne({ transactionId });
+    const booking = await bookingsCollection.findOne({ _id: new ObjectId(bookingId) });
+
+    if (!booking) {
+      return res.status(404).json({ success: false, message: 'Booking not found.' });
+    }
+
+    if (existingPayment) {
+      return res.json({
+        success: true,
+        alreadyVerified: true,
+        booking,
+        payment: existingPayment,
+      });
+    }
+
+    const now = new Date();
+    const updatedBooking = await bookingsCollection.findOneAndUpdate(
+      { _id: new ObjectId(bookingId) },
+      {
+        $set: {
+          paymentStatus: 'Paid',
+          bookingStatus: 'Confirmed',
+          transactionId,
+          updatedAt: now,
+        },
+      },
+      { returnDocument: 'after' }
+    );
+
+    // Decrement equipment available quantity
+    if (ObjectId.isValid(booking.equipmentId)) {
+      await equipmentCollection.updateOne(
+        { _id: new ObjectId(booking.equipmentId) },
+        {
+          $inc: { availableQuantity: -(Number(booking.requiredQuantity) || 1) },
+          $set: { updatedAt: now },
+        }
+      );
+    }
+
+    const paymentDoc = {
+      bookingId: String(bookingId),
+      equipmentId: booking.equipmentId,
+      equipmentName: booking.equipmentName,
+      customerEmail: booking.customerEmail,
+      customerName: booking.customerName,
+      ownerEmail: booking.ownerEmail,
+      amount: Number(booking.totalAmount),
+      currency: booking.currency || 'BDT',
+      transactionId,
+      stripeSessionId: session.id,
+      paymentMethod: 'Stripe',
+      paymentStatus: 'Paid',
+      paidAt: now,
+      createdAt: now,
+    };
+
+    const payRes = await paymentsCollection.insertOne(paymentDoc);
+
+    res.json({
+      success: true,
+      booking: updatedBooking,
+      payment: { ...paymentDoc, _id: payRes.insertedId },
+    });
+  } catch (err) {
+    console.error('Error verifying Stripe session:', err);
+    res.status(500).json({
+      success: false,
+      message: 'Failed to verify payment session',
+    });
   }
 });
 
