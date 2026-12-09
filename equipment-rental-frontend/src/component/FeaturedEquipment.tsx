@@ -53,7 +53,7 @@ const FeaturedEquipment: React.FC = () => {
   return (
     <section
       aria-label="Featured equipment"
-      className="bg-base-200/60 py-16 sm:py-20"
+      className="bg-[#FFF7ED] py-16 text-[#0F172A] transition-colors sm:py-20 dark:bg-[#0B1120] dark:text-[#FFF7ED]"
     >
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         {/* Section Header */}
@@ -67,14 +67,14 @@ const FeaturedEquipment: React.FC = () => {
           <div>
             <div className="mb-2 inline-flex items-center gap-2">
               <span className="h-0.5 w-6 rounded-full bg-[#F97316]" />
-              <span className="text-xs font-semibold tracking-[0.2em] text-[#F59E0B] uppercase">
+              <span className="text-xs font-semibold tracking-[0.2em] text-[#F97316] uppercase dark:text-[#F59E0B]">
                 FEATURED GEAR
               </span>
             </div>
-            <h2 className="text-2xl font-extrabold tracking-tight text-base-content sm:text-3xl lg:text-4xl">
+            <h2 className="text-2xl font-extrabold tracking-tight text-[#0F172A] sm:text-3xl lg:text-4xl dark:text-[#FFF7ED]">
               Featured Equipment
             </h2>
-            <p className="mt-2 max-w-2xl text-sm text-base-content/70 sm:text-base">
+            <p className="mt-2 max-w-2xl text-sm text-[#0F172A]/70 sm:text-base dark:text-slate-300">
               Explore top-rated, admin-approved equipment ready for immediate
               rental from verified owners.
             </p>
@@ -82,7 +82,7 @@ const FeaturedEquipment: React.FC = () => {
 
           <Link
             href="/all-equipment"
-            className="inline-flex shrink-0 items-center gap-2 self-start rounded-xl border border-base-300 bg-base-100 px-5 py-2.5 text-sm font-semibold text-base-content transition-colors hover:border-[#F59E0B] hover:text-[#F59E0B] sm:self-auto"
+            className="inline-flex shrink-0 items-center gap-2 self-start rounded-xl border border-[#0F172A]/15 bg-white px-5 py-2.5 text-sm font-semibold text-[#0F172A] shadow-sm transition-colors hover:border-[#F59E0B] hover:bg-[#F59E0B] hover:text-[#0F172A] sm:self-auto dark:border-white/15 dark:bg-[#0F172A] dark:text-[#FFF7ED] dark:hover:border-[#F59E0B] dark:hover:bg-[#F59E0B] dark:hover:text-[#0F172A]"
           >
             View All Equipment
             <svg
