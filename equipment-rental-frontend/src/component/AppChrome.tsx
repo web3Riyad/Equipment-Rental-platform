@@ -9,13 +9,16 @@ const AppChromeInner: React.FC<{ children: React.ReactNode }> = ({
   children,
 }) => {
   const pathname = usePathname();
-  const isDashboard = pathname.startsWith("/dashboard");
+  const hideFooter =
+    pathname.startsWith("/dashboard") ||
+    pathname.startsWith("/signin") ||
+    pathname.startsWith("/signup");
 
   return (
     <>
       <Navbar />
       {children}
-      {!isDashboard && <Footer />}
+      {!hideFooter && <Footer />}
     </>
   );
 };
