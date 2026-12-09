@@ -23,7 +23,7 @@ const CATEGORIES = [
 
 const RENTAL_TYPES = ["All", "Daily", "Weekly", "Monthly"];
 
-const ITEMS_PER_PAGE = 6;
+const ITEMS_PER_PAGE = 9;
 
 const AllEquipmentContent: React.FC = () => {
   const searchParams = useSearchParams();

@@ -72,7 +72,7 @@ app.get('/api/equipment', async (req, res) => {
       availability = '',
       sort = 'recent',
       page = '1',
-      limit = '6',
+      limit = '9',
     } = req.query;
 
     const query = { status: 'Approved' };
@@ -121,7 +121,7 @@ app.get('/api/equipment', async (req, res) => {
     }
 
     const pageNum = Math.max(1, parseInt(String(page), 10) || 1);
-    const limitNum = Math.max(1, Math.min(50, parseInt(String(limit), 10) || 6));
+    const limitNum = Math.max(1, Math.min(50, parseInt(String(limit), 10) || 9));
     const skip = (pageNum - 1) * limitNum;
 
     const [items, total] = await Promise.all([
