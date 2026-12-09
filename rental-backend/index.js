@@ -60,6 +60,95 @@ app.get('/api/equipment/featured', async (req, res) => {
   }
 });
 
+// All Approved Equipment: Server-side search, filter, sort & pagination
+app.get('/api/equipment', async (req, res) => {
+  try {
+    const {
+      search = '',
+      category = '',
+      rentalType = '',
+      minPrice = '',
+      maxPrice = '',
+      availability = '',
+      sort = 'recent',
+      page = '1',
+      limit = '6',
+    } = req.query;
+
+    const query = { status: 'Approved' };
+
+    if (typeof search === 'string' && search.trim()) {
+      const escaped = search.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const regex = new RegExp(escaped, 'i');
+      query.$or = [
+        { name: regex },
+        { location: regex },
+        { category: regex },
+      ];
+    }
+
+    if (typeof category === 'string' && category && category !== 'All') {
+      query.category = category;
+    }
+
+    if (typeof rentalType === 'string' && rentalType && rentalType !== 'All') {
+      query.rentalType = rentalType;
+    }
+
+    const min = Number(minPrice);
+    const max = Number(maxPrice);
+    if ((minPrice !== '' && !Number.isNaN(min)) || (maxPrice !== '' && !Number.isNaN(max))) {
+      query.rentalPrice = {};
+      if (minPrice !== '' && !Number.isNaN(min)) {
+        query.rentalPrice.$gte = min;
+      }
+      if (maxPrice !== '' && !Number.isNaN(max)) {
+        query.rentalPrice.$lte = max;
+      }
+    }
+
+    if (availability === 'available') {
+      query.availableQuantity = { $gt: 0 };
+    } else if (availability === 'unavailable') {
+      query.availableQuantity = { $lte: 0 };
+    }
+
+    let sortOption = { createdAt: -1 };
+    if (sort === 'price_asc') {
+      sortOption = { rentalPrice: 1 };
+    } else if (sort === 'price_desc') {
+      sortOption = { rentalPrice: -1 };
+    }
+
+    const pageNum = Math.max(1, parseInt(String(page), 10) || 1);
+    const limitNum = Math.max(1, Math.min(50, parseInt(String(limit), 10) || 6));
+    const skip = (pageNum - 1) * limitNum;
+
+    const [items, total] = await Promise.all([
+      equipmentCollection
+        .find(query)
+        .sort(sortOption)
+        .skip(skip)
+        .limit(limitNum)
+        .toArray(),
+      equipmentCollection.countDocuments(query),
+    ]);
+
+    const totalPages = Math.max(1, Math.ceil(total / limitNum));
+
+    res.json({
+      success: true,
+      data: items,
+      total,
+      page: pageNum,
+      totalPages,
+    });
+  } catch (err) {
+    console.error('Error fetching all equipment:', err);
+    res.status(500).json({ success: false, message: 'Failed to fetch equipment' });
+  }
+});
+
 try {
   await connectToMongoDB();
   app.listen(port, () => {
