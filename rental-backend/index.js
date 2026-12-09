@@ -3,7 +3,7 @@ dns.setServers(['1.1.1.1', '8.8.8.8']);
 
 import express from 'express';
 import 'dotenv/config';
-import { MongoClient } from 'mongodb';
+import { MongoClient, ObjectId } from 'mongodb';
 
 const app = express();
 const port = process.env.PORT || 5000;
@@ -31,11 +31,17 @@ const uri = `mongodb+srv://${encodeURIComponent(MONGODB_USER)}:${encodeURICompon
 const client = new MongoClient(uri);
 
 let equipmentCollection;
+let bookingsCollection;
+let favoritesCollection;
+let usersCollection;
 
 export async function connectToMongoDB() {
   await client.connect();
   const db = client.db('EquipRentalDatabase');
   equipmentCollection = db.collection('equipment');
+  bookingsCollection = db.collection('bookings');
+  favoritesCollection = db.collection('favorites');
+  usersCollection = db.collection('user');
   console.log('You successfully connected to MongoDB!');
   return client;
 }
@@ -146,6 +152,142 @@ app.get('/api/equipment', async (req, res) => {
   } catch (err) {
     console.error('Error fetching all equipment:', err);
     res.status(500).json({ success: false, message: 'Failed to fetch equipment' });
+  }
+});
+
+// Customer Dashboard: My Rentals (paginated)
+app.get('/api/bookings/customer', async (req, res) => {
+  try {
+    const { email = '', page = '1', limit = '5' } = req.query;
+    if (typeof email !== 'string' || !email.trim()) {
+      return res.status(400).json({ success: false, message: 'Customer email is required' });
+    }
+
+    const query = {
+      $or: [{ customerEmail: email.trim() }, { 'customer.email': email.trim() }],
+    };
+
+    const pageNum = Math.max(1, parseInt(String(page), 10) || 1);
+    const limitNum = Math.max(1, Math.min(50, parseInt(String(limit), 10) || 5));
+    const skip = (pageNum - 1) * limitNum;
+
+    const [bookings, total, allForStats] = await Promise.all([
+      bookingsCollection
+        .find(query)
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(limitNum)
+        .toArray(),
+      bookingsCollection.countDocuments(query),
+      bookingsCollection.find(query).toArray(),
+    ]);
+
+    const totalSpent = allForStats.reduce(
+      (sum, b) => sum + (Number(b.totalAmount) || 0),
+      0
+    );
+    const activeCount = allForStats.filter(
+      (b) => b.bookingStatus === 'Confirmed' || b.bookingStatus === 'Active'
+    ).length;
+    const completedCount = allForStats.filter(
+      (b) => b.bookingStatus === 'Completed'
+    ).length;
+
+    res.json({
+      success: true,
+      data: bookings,
+      total,
+      page: pageNum,
+      totalPages: Math.max(1, Math.ceil(total / limitNum)),
+      stats: { totalRentals: total, activeCount, completedCount, totalSpent },
+    });
+  } catch (err) {
+    console.error('Error fetching customer bookings:', err);
+    res.status(500).json({ success: false, message: 'Failed to fetch customer rentals' });
+  }
+});
+
+// Customer Dashboard: Favorites
+app.get('/api/favorites', async (req, res) => {
+  try {
+    const { email = '' } = req.query;
+    if (typeof email !== 'string' || !email.trim()) {
+      return res.status(400).json({ success: false, message: 'User email is required' });
+    }
+
+    const favorites = await favoritesCollection
+      .find({ userEmail: email.trim() })
+      .sort({ createdAt: -1 })
+      .toArray();
+
+    res.json({ success: true, data: favorites });
+  } catch (err) {
+    console.error('Error fetching favorites:', err);
+    res.status(500).json({ success: false, message: 'Failed to fetch favorites' });
+  }
+});
+
+app.delete('/api/favorites/:id', async (req, res) => {
+  try {
+    const { id } = req.params;
+    if (!ObjectId.isValid(id)) {
+      return res.status(400).json({ success: false, message: 'Invalid favorite ID' });
+    }
+
+    const result = await favoritesCollection.deleteOne({ _id: new ObjectId(id) });
+    if (result.deletedCount === 0) {
+      return res.status(404).json({ success: false, message: 'Favorite item not found' });
+    }
+
+    res.json({ success: true, message: 'Removed from favorites' });
+  } catch (err) {
+    console.error('Error removing favorite:', err);
+    res.status(500).json({ success: false, message: 'Failed to remove favorite' });
+  }
+});
+
+// User Profile: Get & Update
+app.get('/api/users/profile', async (req, res) => {
+  try {
+    const { email = '' } = req.query;
+    if (typeof email !== 'string' || !email.trim()) {
+      return res.status(400).json({ success: false, message: 'Email is required' });
+    }
+
+    const user = await usersCollection.findOne({ email: email.trim() });
+    res.json({ success: true, data: user || null });
+  } catch (err) {
+    console.error('Error fetching profile:', err);
+    res.status(500).json({ success: false, message: 'Failed to fetch profile' });
+  }
+});
+
+app.patch('/api/users/profile', async (req, res) => {
+  try {
+    const { email, name, image, phone, address } = req.body || {};
+    if (!email || typeof email !== 'string') {
+      return res.status(400).json({ success: false, message: 'Email is required' });
+    }
+
+    const updateFields = {
+      updatedAt: new Date(),
+    };
+    if (typeof name === 'string') updateFields.name = name.trim();
+    if (typeof image === 'string') updateFields.image = image.trim();
+    if (typeof phone === 'string') updateFields.phone = phone.trim();
+    if (typeof address === 'string') updateFields.address = address.trim();
+
+    await usersCollection.updateOne(
+      { email: email.trim() },
+      { $set: updateFields },
+      { upsert: true }
+    );
+
+    const updatedUser = await usersCollection.findOne({ email: email.trim() });
+    res.json({ success: true, data: updatedUser, message: 'Profile updated successfully' });
+  } catch (err) {
+    console.error('Error updating profile:', err);
+    res.status(500).json({ success: false, message: 'Failed to update profile' });
   }
 });
 
