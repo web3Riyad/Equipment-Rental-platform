@@ -57,6 +57,9 @@ const CustomerDashboardContent = () => {
   const [favoritesLoading, setFavoritesLoading] = useState(true);
   const [favoritesError, setFavoritesError] = useState<string | null>(null);
   const [removingId, setRemovingId] = useState<string | null>(null);
+  const [payingId, setPayingId] = useState<string | null>(null);
+  const [cancellingId, setCancellingId] = useState<string | null>(null);
+  const [refreshKey, setRefreshKey] = useState(0);
 
   // Profile state
   const [profile, setProfile] = useState<UserProfileData>({
@@ -113,7 +116,7 @@ const CustomerDashboardContent = () => {
     return () => {
       mounted = false;
     };
-  }, [userEmail, rentalsPage]);
+  }, [userEmail, rentalsPage, refreshKey]);
 
   // Fetch customer favorites & profile
   useEffect(() => {
@@ -185,6 +188,56 @@ const CustomerDashboardContent = () => {
       showToast("error", "Could not remove favorite item.");
     } finally {
       setRemovingId(null);
+    }
+  };
+
+  const handlePayNow = async (booking: CustomerBooking) => {
+    setPayingId(booking._id);
+    try {
+      const res = await fetch(
+        `${API_BASE_URL}/api/payments/create-checkout-session`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            bookingId: booking._id,
+          }),
+        }
+      );
+      const json = await res.json();
+      if (!res.ok || !json.url) {
+        throw new Error(json.message || "Unable to start Stripe Checkout.");
+      }
+      window.location.href = json.url;
+    } catch (err) {
+      showToast(
+        "error",
+        err instanceof Error ? err.message : "Failed to start payment."
+      );
+      setPayingId(null);
+    }
+  };
+
+  const handleCancelBooking = async (bookingId: string) => {
+    setCancellingId(bookingId);
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/bookings/${bookingId}`, {
+        method: "DELETE",
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        throw new Error(json.message || "Failed to cancel booking.");
+      }
+      setBookings((prev) => prev.filter((b) => b._id !== bookingId));
+      setRefreshKey((k) => k + 1);
+      showToast("success", "Pending booking cancelled.");
+    } catch (err) {
+      showToast(
+        "error",
+        err instanceof Error ? err.message : "Could not cancel booking."
+      );
+    } finally {
+      setCancellingId(null);
     }
   };
 
@@ -298,7 +351,11 @@ const CustomerDashboardContent = () => {
           error={rentalsError}
           page={rentalsPage}
           totalPages={rentalsTotalPages}
+          payingId={payingId}
+          cancellingId={cancellingId}
           onPageChange={setRentalsPage}
+          onPayNow={handlePayNow}
+          onCancelBooking={handleCancelBooking}
         />
       )}
 

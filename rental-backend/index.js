@@ -162,6 +162,81 @@ app.get('/api/equipment', async (req, res) => {
   }
 });
 
+// Customer Dashboard: Create Pending Booking on Confirm & Proceed
+app.post('/api/bookings', async (req, res) => {
+  try {
+    const {
+      equipmentId,
+      equipmentName,
+      rentalStartDate,
+      rentalEndDate,
+      requiredQuantity = 1,
+      contactNumber,
+      deliveryAddress,
+      additionalNotes = '',
+      totalAmount,
+      currency = 'BDT',
+      customerName,
+      customerEmail,
+      ownerName,
+      ownerEmail,
+    } = req.body || {};
+
+    if (!equipmentId || !ObjectId.isValid(equipmentId) || !customerEmail || !totalAmount) {
+      return res.status(400).json({
+        success: false,
+        message: 'Missing required booking information.',
+      });
+    }
+
+    const item = await equipmentCollection.findOne({ _id: new ObjectId(equipmentId) });
+    if (!item) {
+      return res.status(404).json({ success: false, message: 'Equipment not found.' });
+    }
+
+    const qty = Math.max(1, Number(requiredQuantity) || 1);
+    if (item.availableQuantity < qty) {
+      return res.status(400).json({
+        success: false,
+        message: `Only ${item.availableQuantity} unit(s) available.`,
+      });
+    }
+
+    const now = new Date();
+    const bookingDoc = {
+      equipmentId: String(equipmentId),
+      equipmentName: String(equipmentName || item.name),
+      rentalStartDate: String(rentalStartDate),
+      rentalEndDate: String(rentalEndDate),
+      requiredQuantity: qty,
+      contactNumber: String(contactNumber || ''),
+      deliveryAddress: String(deliveryAddress || ''),
+      additionalNotes: String(additionalNotes || ''),
+      totalAmount: Number(totalAmount),
+      currency: String(currency || item.currency || 'BDT'),
+      customerName: String(customerName || ''),
+      customerEmail: String(customerEmail).trim(),
+      ownerName: String(ownerName || item.owner?.name || ''),
+      ownerEmail: String(ownerEmail || item.owner?.email || ''),
+      paymentStatus: 'Pending',
+      bookingStatus: 'Pending',
+      bookingDate: now,
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    const result = await bookingsCollection.insertOne(bookingDoc);
+    res.status(201).json({
+      success: true,
+      data: { ...bookingDoc, _id: result.insertedId },
+      message: 'Booking created with Pending status.',
+    });
+  } catch (err) {
+    console.error('Error creating booking:', err);
+    res.status(500).json({ success: false, message: 'Failed to create booking' });
+  }
+});
+
 // Customer Dashboard: My Rentals (paginated)
 app.get('/api/bookings/customer', async (req, res) => {
   try {
@@ -189,10 +264,9 @@ app.get('/api/bookings/customer', async (req, res) => {
       bookingsCollection.find(query).toArray(),
     ]);
 
-    const totalSpent = allForStats.reduce(
-      (sum, b) => sum + (Number(b.totalAmount) || 0),
-      0
-    );
+    const totalSpent = allForStats
+      .filter((b) => b.paymentStatus === 'Paid')
+      .reduce((sum, b) => sum + (Number(b.totalAmount) || 0), 0);
     const activeCount = allForStats.filter(
       (b) => b.bookingStatus === 'Confirmed' || b.bookingStatus === 'Active'
     ).length;
@@ -211,6 +285,33 @@ app.get('/api/bookings/customer', async (req, res) => {
   } catch (err) {
     console.error('Error fetching customer bookings:', err);
     res.status(500).json({ success: false, message: 'Failed to fetch customer rentals' });
+  }
+});
+
+// Customer Dashboard: Cancel unpaid Pending booking
+app.delete('/api/bookings/:id', async (req, res) => {
+  try {
+    const { id } = req.params;
+    if (!ObjectId.isValid(id)) {
+      return res.status(400).json({ success: false, message: 'Invalid booking ID' });
+    }
+
+    const existing = await bookingsCollection.findOne({ _id: new ObjectId(id) });
+    if (!existing) {
+      return res.status(404).json({ success: false, message: 'Booking not found' });
+    }
+    if (existing.paymentStatus === 'Paid') {
+      return res.status(400).json({
+        success: false,
+        message: 'Paid bookings cannot be cancelled here.',
+      });
+    }
+
+    await bookingsCollection.deleteOne({ _id: new ObjectId(id) });
+    res.json({ success: true, message: 'Pending booking cancelled.' });
+  } catch (err) {
+    console.error('Error cancelling booking:', err);
+    res.status(500).json({ success: false, message: 'Failed to cancel booking' });
   }
 });
 
@@ -859,6 +960,7 @@ app.post('/api/payments/create-checkout-session', async (req, res) => {
     }
 
     const {
+      bookingId: existingBookingId,
       equipmentId,
       equipmentName,
       rentalStartDate,
@@ -875,58 +977,75 @@ app.post('/api/payments/create-checkout-session', async (req, res) => {
       ownerEmail,
     } = req.body || {};
 
-    if (!equipmentId || !ObjectId.isValid(equipmentId) || !customerEmail || !totalAmount) {
-      return res.status(400).json({
-        success: false,
-        message: 'Missing required booking or payment information.',
+    let bookingId = '';
+    let bookingDoc = null;
+
+    if (existingBookingId && ObjectId.isValid(existingBookingId)) {
+      const existing = await bookingsCollection.findOne({
+        _id: new ObjectId(existingBookingId),
       });
+      if (!existing) {
+        return res.status(404).json({ success: false, message: 'Booking not found.' });
+      }
+      if (existing.paymentStatus === 'Paid') {
+        return res.status(400).json({ success: false, message: 'Booking is already paid.' });
+      }
+      bookingId = existing._id.toString();
+      bookingDoc = existing;
+    } else {
+      if (!equipmentId || !ObjectId.isValid(equipmentId) || !customerEmail || !totalAmount) {
+        return res.status(400).json({
+          success: false,
+          message: 'Missing required booking or payment information.',
+        });
+      }
+
+      const item = await equipmentCollection.findOne({ _id: new ObjectId(equipmentId) });
+      if (!item) {
+        return res.status(404).json({ success: false, message: 'Equipment not found.' });
+      }
+
+      const qty = Math.max(1, Number(requiredQuantity) || 1);
+      if (item.availableQuantity < qty) {
+        return res.status(400).json({
+          success: false,
+          message: `Only ${item.availableQuantity} unit(s) available.`,
+        });
+      }
+
+      const now = new Date();
+      bookingDoc = {
+        equipmentId: String(equipmentId),
+        equipmentName: String(equipmentName || item.name),
+        rentalStartDate: String(rentalStartDate),
+        rentalEndDate: String(rentalEndDate),
+        requiredQuantity: qty,
+        contactNumber: String(contactNumber || ''),
+        deliveryAddress: String(deliveryAddress || ''),
+        additionalNotes: String(additionalNotes || ''),
+        totalAmount: Number(totalAmount),
+        currency: String(currency || item.currency || 'BDT'),
+        customerName: String(customerName || ''),
+        customerEmail: String(customerEmail).trim(),
+        ownerName: String(ownerName || item.owner?.name || ''),
+        ownerEmail: String(ownerEmail || item.owner?.email || ''),
+        paymentStatus: 'Pending',
+        bookingStatus: 'Pending',
+        bookingDate: now,
+        createdAt: now,
+        updatedAt: now,
+      };
+
+      const bookingResult = await bookingsCollection.insertOne(bookingDoc);
+      bookingId = bookingResult.insertedId.toString();
     }
-
-    const item = await equipmentCollection.findOne({ _id: new ObjectId(equipmentId) });
-    if (!item) {
-      return res.status(404).json({ success: false, message: 'Equipment not found.' });
-    }
-
-    const qty = Math.max(1, Number(requiredQuantity) || 1);
-    if (item.availableQuantity < qty) {
-      return res.status(400).json({
-        success: false,
-        message: `Only ${item.availableQuantity} unit(s) available.`,
-      });
-    }
-
-    const now = new Date();
-    const bookingDoc = {
-      equipmentId: String(equipmentId),
-      equipmentName: String(equipmentName || item.name),
-      rentalStartDate: String(rentalStartDate),
-      rentalEndDate: String(rentalEndDate),
-      requiredQuantity: qty,
-      contactNumber: String(contactNumber || ''),
-      deliveryAddress: String(deliveryAddress || ''),
-      additionalNotes: String(additionalNotes || ''),
-      totalAmount: Number(totalAmount),
-      currency: String(currency || item.currency || 'BDT'),
-      customerName: String(customerName || ''),
-      customerEmail: String(customerEmail).trim(),
-      ownerName: String(ownerName || item.owner?.name || ''),
-      ownerEmail: String(ownerEmail || item.owner?.email || ''),
-      paymentStatus: 'Pending',
-      bookingStatus: 'Pending',
-      bookingDate: now,
-      createdAt: now,
-      updatedAt: now,
-    };
-
-    const bookingResult = await bookingsCollection.insertOne(bookingDoc);
-    const bookingId = bookingResult.insertedId.toString();
 
     const clientUrl =
       req.headers.origin || process.env.CLIENT_URL || 'http://localhost:3000';
     const stripeCurrency = String(bookingDoc.currency || 'bdt').toLowerCase();
+    const qty = Number(bookingDoc.requiredQuantity) || 1;
 
     const session = await stripe.checkout.sessions.create({
-      payment_method_types: ['card'],
       mode: 'payment',
       customer_email: bookingDoc.customerEmail,
       line_items: [
@@ -944,11 +1063,11 @@ app.post('/api/payments/create-checkout-session', async (req, res) => {
       ],
       metadata: {
         bookingId,
-        equipmentId: String(equipmentId),
+        equipmentId: String(bookingDoc.equipmentId),
         customerEmail: bookingDoc.customerEmail,
       },
       success_url: `${clientUrl}/payment/success?session_id={CHECKOUT_SESSION_ID}&bookingId=${bookingId}`,
-      cancel_url: `${clientUrl}/payment?equipmentId=${equipmentId}&cancelled=true`,
+      cancel_url: `${clientUrl}/dashboard/customer?tab=rentals&cancelled=true`,
     });
 
     res.json({

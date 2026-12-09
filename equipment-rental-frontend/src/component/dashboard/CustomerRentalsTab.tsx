@@ -22,7 +22,11 @@ interface CustomerRentalsTabProps {
   error: string | null;
   page: number;
   totalPages: number;
+  payingId: string | null;
+  cancellingId: string | null;
   onPageChange: (page: number) => void;
+  onPayNow: (booking: CustomerBooking) => void;
+  onCancelBooking: (bookingId: string) => void;
 }
 
 const formatDate = (value?: string) => {
@@ -53,7 +57,11 @@ const CustomerRentalsTab: React.FC<CustomerRentalsTabProps> = ({
   error,
   page,
   totalPages,
+  payingId,
+  cancellingId,
   onPageChange,
+  onPayNow,
+  onCancelBooking,
 }) => {
   return (
     <div className="space-y-5">
@@ -94,46 +102,87 @@ const CustomerRentalsTab: React.FC<CustomerRentalsTabProps> = ({
                   <th>Total Amount</th>
                   <th>Payment Status</th>
                   <th>Booking Status</th>
+                  <th className="text-right">Actions</th>
                 </tr>
               </thead>
               <tbody>
-                {bookings.map((booking) => (
-                  <tr
-                    key={booking._id}
-                    className="border-b border-[#0F172A]/10 hover:bg-[#FFF7ED]/60 dark:border-white/10 dark:hover:bg-white/5"
-                  >
-                    <td className="font-semibold text-[#0F172A] dark:text-[#FFF7ED]">
-                      {booking.equipmentName}
-                    </td>
-                    <td>{formatDate(booking.rentalStartDate)}</td>
-                    <td>{formatDate(booking.rentalEndDate)}</td>
-                    <td>
-                      {formatDate(booking.bookingDate || booking.createdAt)}
-                    </td>
-                    <td className="font-bold">
-                      {booking.currency || "BDT"}{" "}
-                      {Number(booking.totalAmount || 0).toLocaleString()}
-                    </td>
-                    <td>
-                      <span
-                        className={`inline-flex rounded-full border px-2.5 py-0.5 text-xs font-semibold ${badgeClass(
-                          booking.paymentStatus || "Pending"
-                        )}`}
-                      >
-                        {booking.paymentStatus || "Pending"}
-                      </span>
-                    </td>
-                    <td>
-                      <span
-                        className={`inline-flex rounded-full border px-2.5 py-0.5 text-xs font-semibold ${badgeClass(
-                          booking.bookingStatus || "Pending"
-                        )}`}
-                      >
-                        {booking.bookingStatus || "Pending"}
-                      </span>
-                    </td>
-                  </tr>
-                ))}
+                {bookings.map((booking) => {
+                  const isPaid =
+                    (booking.paymentStatus || "").toLowerCase() === "paid";
+                  return (
+                    <tr
+                      key={booking._id}
+                      className="border-b border-[#0F172A]/10 hover:bg-[#FFF7ED]/60 dark:border-white/10 dark:hover:bg-white/5"
+                    >
+                      <td className="font-semibold text-[#0F172A] dark:text-[#FFF7ED]">
+                        {booking.equipmentName}
+                      </td>
+                      <td>{formatDate(booking.rentalStartDate)}</td>
+                      <td>{formatDate(booking.rentalEndDate)}</td>
+                      <td>
+                        {formatDate(booking.bookingDate || booking.createdAt)}
+                      </td>
+                      <td className="font-bold">
+                        {booking.currency || "BDT"}{" "}
+                        {Number(booking.totalAmount || 0).toLocaleString()}
+                      </td>
+                      <td>
+                        <span
+                          className={`inline-flex rounded-full border px-2.5 py-0.5 text-xs font-semibold ${badgeClass(
+                            booking.paymentStatus || "Pending"
+                          )}`}
+                        >
+                          {booking.paymentStatus || "Pending"}
+                        </span>
+                      </td>
+                      <td>
+                        <span
+                          className={`inline-flex rounded-full border px-2.5 py-0.5 text-xs font-semibold ${badgeClass(
+                            booking.bookingStatus || "Pending"
+                          )}`}
+                        >
+                          {booking.bookingStatus || "Pending"}
+                        </span>
+                      </td>
+                      <td className="text-right">
+                        {isPaid ? (
+                          <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+                            Completed ✓
+                          </span>
+                        ) : (
+                          <div className="inline-flex items-center gap-2">
+                            <button
+                              type="button"
+                              disabled={
+                                payingId === booking._id ||
+                                cancellingId === booking._id
+                              }
+                              onClick={() => onPayNow(booking)}
+                              className="rounded-lg bg-[#0F172A] px-3 py-1.5 text-xs font-semibold text-[#FFF7ED] transition-colors hover:bg-[#F59E0B] hover:text-[#0F172A] disabled:opacity-50 dark:bg-[#F59E0B] dark:text-[#0F172A]"
+                            >
+                              {payingId === booking._id
+                                ? "Redirecting..."
+                                : "Pay Now"}
+                            </button>
+                            <button
+                              type="button"
+                              disabled={
+                                payingId === booking._id ||
+                                cancellingId === booking._id
+                              }
+                              onClick={() => onCancelBooking(booking._id)}
+                              className="rounded-lg border border-rose-500/35 px-3 py-1.5 text-xs font-semibold text-rose-500 transition-colors hover:bg-rose-500 hover:text-white disabled:opacity-50"
+                            >
+                              {cancellingId === booking._id
+                                ? "Cancelling..."
+                                : "Cancel"}
+                            </button>
+                          </div>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>

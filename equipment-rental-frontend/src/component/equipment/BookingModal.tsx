@@ -17,6 +17,7 @@ export interface BookingEquipmentSummary {
 }
 
 export interface PendingBookingPayload {
+  bookingId?: string;
   equipmentId: string;
   equipmentName: string;
   rentalStartDate: string;

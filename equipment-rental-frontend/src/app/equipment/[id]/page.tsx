@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { Suspense, useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
@@ -35,7 +35,7 @@ interface EquipmentDetails {
   };
 }
 
-const EquipmentDetailsPage = () => {
+const EquipmentDetailsContent = () => {
   const params = useParams<{ id: string }>();
   const router = useRouter();
   const { data: session, isPending } = useSession();
@@ -155,15 +155,39 @@ const EquipmentDetailsPage = () => {
   };
 
   const handleConfirmBooking = async (payload: PendingBookingPayload) => {
-    sessionStorage.setItem("pendingBooking", JSON.stringify(payload));
-    setBookingModalOpen(false);
-    showToast(
-      "success",
-      `Availability confirmed! Total: ${payload.currency} ${payload.totalAmount.toLocaleString()}. Redirecting to payment...`
-    );
-    setTimeout(() => {
-      router.push(`/payment?equipmentId=${payload.equipmentId}`);
-    }, 900);
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/bookings`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ...payload,
+          customerName: session?.user?.name || "Customer",
+          customerEmail: userEmail,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.data?._id) {
+        throw new Error(json.message || "Could not save booking.");
+      }
+
+      sessionStorage.setItem(
+        "pendingBooking",
+        JSON.stringify({ ...payload, bookingId: json.data._id })
+      );
+      setBookingModalOpen(false);
+      showToast(
+        "success",
+        `Booking saved to My Rentals! Total: ${payload.currency} ${payload.totalAmount.toLocaleString()}. Redirecting to payment...`
+      );
+      setTimeout(() => {
+        router.push(`/payment?equipmentId=${payload.equipmentId}`);
+      }, 900);
+    } catch (err) {
+      showToast(
+        "error",
+        err instanceof Error ? err.message : "Could not save booking."
+      );
+    }
   };
 
   if (isPending || !session?.user) {
@@ -369,6 +393,20 @@ const EquipmentDetailsPage = () => {
         />
       )}
     </main>
+  );
+};
+
+const EquipmentDetailsPage = () => {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex min-h-[70vh] items-center justify-center bg-[#FFF7ED] dark:bg-[#0B1120]">
+          <span className="loading loading-spinner loading-lg text-[#F59E0B]" />
+        </div>
+      }
+    >
+      <EquipmentDetailsContent />
+    </Suspense>
   );
 };
 
