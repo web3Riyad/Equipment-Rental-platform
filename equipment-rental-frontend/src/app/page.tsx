@@ -3,6 +3,8 @@ import FeaturedEquipment from "@/component/FeaturedEquipment";
 import CategoriesSection from "@/component/CategoriesSection";
 import WhyChooseUs from "@/component/WhyChooseUs";
 import CustomerReviews from "@/component/CustomerReviews";
+import HowItWorksSection from "@/component/HowItWorksSection";
+import TrustedOwnersSection from "@/component/TrustedOwnersSection";
 
 export default function Home() {
   return (
@@ -12,6 +14,8 @@ export default function Home() {
       <CategoriesSection />
       <WhyChooseUs />
       <CustomerReviews />
+      <HowItWorksSection />
+      <TrustedOwnersSection />
     </main>
   );
 }
