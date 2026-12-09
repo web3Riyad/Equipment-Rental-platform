@@ -193,38 +193,14 @@ const SignUpPage = () => {
       {/* Left Brand Panel */}
       <section
         aria-label="EquipRent registration overview"
-        className="flex w-full flex-col justify-between bg-[#0F172A] px-6 py-10 text-[#FFF7ED] sm:px-10 lg:w-[38%] lg:px-12 lg:py-14"
+        className="flex w-full flex-col justify-center bg-[#0F172A] px-6 py-10 text-[#FFF7ED] sm:px-10 lg:w-[38%] lg:px-12 lg:py-14"
         style={{
           backgroundImage:
             "repeating-linear-gradient(-45deg, rgba(255,255,255,0.018) 0px, rgba(255,255,255,0.018) 1px, transparent 1px, transparent 10px)",
         }}
       >
         <div>
-          <Link
-            href="/"
-            className="inline-flex items-center gap-2.5 text-xl font-bold tracking-tight text-[#FFF7ED]"
-          >
-            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-[#F59E0B] to-[#F97316] text-[#0F172A]">
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                className="h-5 w-5"
-                aria-hidden="true"
-              >
-                <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" />
-              </svg>
-            </span>
-            <span>
-              Equip<span className="text-[#F59E0B]">Rent</span>
-            </span>
-          </Link>
-
-          <h1 className="mt-8 text-3xl leading-tight font-extrabold tracking-tight sm:text-4xl">
+          <h1 className="text-3xl leading-tight font-extrabold tracking-tight sm:text-4xl">
             Join the equipment marketplace.
           </h1>
 
