@@ -34,6 +34,7 @@ let equipmentCollection;
 let bookingsCollection;
 let favoritesCollection;
 let usersCollection;
+let paymentsCollection;
 
 export async function connectToMongoDB() {
   await client.connect();
@@ -42,6 +43,7 @@ export async function connectToMongoDB() {
   bookingsCollection = db.collection('bookings');
   favoritesCollection = db.collection('favorites');
   usersCollection = db.collection('user');
+  paymentsCollection = db.collection('payments');
   console.log('You successfully connected to MongoDB!');
   return client;
 }
@@ -519,6 +521,186 @@ app.get('/api/bookings/owner', async (req, res) => {
   } catch (err) {
     console.error('Error fetching owner bookings:', err);
     res.status(500).json({ success: false, message: 'Failed to fetch owner rentals' });
+  }
+});
+
+// Admin Dashboard: Platform Analytics
+app.get('/api/admin/analytics', async (req, res) => {
+  try {
+    const [
+      totalUsers,
+      totalEquipment,
+      pendingApprovals,
+      allBookings,
+      allPayments,
+    ] = await Promise.all([
+      usersCollection.countDocuments({}),
+      equipmentCollection.countDocuments({}),
+      equipmentCollection.countDocuments({ status: 'Pending' }),
+      bookingsCollection.find({}).toArray(),
+      paymentsCollection.find({}).toArray(),
+    ]);
+
+    const totalBookings = allBookings.length;
+    const completedRentals = allBookings.filter(
+      (b) => b.bookingStatus === 'Completed'
+    ).length;
+
+    const totalRevenue =
+      allPayments.length > 0
+        ? allPayments.reduce((sum, p) => sum + (Number(p.amount) || 0), 0)
+        : allBookings
+            .filter((b) => b.paymentStatus === 'Paid')
+            .reduce((sum, b) => sum + (Number(b.totalAmount) || 0), 0);
+
+    const now = new Date();
+    const currentMonth = now.getMonth();
+    const currentYear = now.getFullYear();
+
+    const monthlyBookings = Array.from({ length: 6 }).map((_, idx) => {
+      const target = new Date(currentYear, currentMonth - (5 - idx), 1);
+      const label = target.toLocaleString('en-US', { month: 'short' });
+      const count = allBookings.filter((b) => {
+        const d = new Date(b.createdAt || b.bookingDate || 0);
+        return (
+          d.getMonth() === target.getMonth() &&
+          d.getFullYear() === target.getFullYear()
+        );
+      }).length;
+      return { label, count };
+    });
+
+    res.json({
+      success: true,
+      data: {
+        totalUsers,
+        totalEquipment,
+        totalBookings,
+        pendingApprovals,
+        completedRentals,
+        totalRevenue,
+        monthlyBookings,
+      },
+    });
+  } catch (err) {
+    console.error('Error fetching admin analytics:', err);
+    res.status(500).json({ success: false, message: 'Failed to fetch admin analytics' });
+  }
+});
+
+// Admin Dashboard: All Users & Role Management
+app.get('/api/admin/users', async (req, res) => {
+  try {
+    const users = await usersCollection.find({}).sort({ createdAt: -1 }).toArray();
+    res.json({ success: true, data: users });
+  } catch (err) {
+    console.error('Error fetching users:', err);
+    res.status(500).json({ success: false, message: 'Failed to fetch users' });
+  }
+});
+
+app.patch('/api/admin/users/:id/role', async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { role } = req.body || {};
+    if (!['Customer', 'Owner', 'Admin'].includes(role)) {
+      return res.status(400).json({ success: false, message: 'Invalid role' });
+    }
+
+    const filter = ObjectId.isValid(id) ? { _id: new ObjectId(id) } : { id };
+    const result = await usersCollection.findOneAndUpdate(
+      filter,
+      { $set: { role, updatedAt: new Date() } },
+      { returnDocument: 'after' }
+    );
+
+    if (!result) {
+      return res.status(404).json({ success: false, message: 'User not found' });
+    }
+
+    res.json({ success: true, data: result, message: 'User role updated' });
+  } catch (err) {
+    console.error('Error updating user role:', err);
+    res.status(500).json({ success: false, message: 'Failed to update user role' });
+  }
+});
+
+app.delete('/api/admin/users/:id', async (req, res) => {
+  try {
+    const { id } = req.params;
+    const filter = ObjectId.isValid(id) ? { _id: new ObjectId(id) } : { id };
+    const result = await usersCollection.deleteOne(filter);
+
+    if (result.deletedCount === 0) {
+      return res.status(404).json({ success: false, message: 'User not found' });
+    }
+
+    res.json({ success: true, message: 'User deleted' });
+  } catch (err) {
+    console.error('Error deleting user:', err);
+    res.status(500).json({ success: false, message: 'Failed to delete user' });
+  }
+});
+
+// Admin Dashboard: All Equipment & Moderation
+app.get('/api/admin/equipment', async (req, res) => {
+  try {
+    const items = await equipmentCollection
+      .find({})
+      .sort({ createdAt: -1 })
+      .toArray();
+    res.json({ success: true, data: items });
+  } catch (err) {
+    console.error('Error fetching admin equipment:', err);
+    res.status(500).json({ success: false, message: 'Failed to fetch equipment' });
+  }
+});
+
+app.patch('/api/admin/equipment/:id/status', async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { status } = req.body || {};
+    if (!ObjectId.isValid(id)) {
+      return res.status(400).json({ success: false, message: 'Invalid equipment ID' });
+    }
+    if (!['Pending', 'Approved', 'Rejected'].includes(status)) {
+      return res.status(400).json({ success: false, message: 'Invalid status' });
+    }
+
+    const result = await equipmentCollection.findOneAndUpdate(
+      { _id: new ObjectId(id) },
+      {
+        $set: {
+          status,
+          'moderation.reviewedAt': new Date(),
+          updatedAt: new Date(),
+        },
+      },
+      { returnDocument: 'after' }
+    );
+
+    if (!result) {
+      return res.status(404).json({ success: false, message: 'Equipment not found' });
+    }
+
+    res.json({ success: true, data: result, message: `Equipment ${status}` });
+  } catch (err) {
+    console.error('Error moderating equipment:', err);
+    res.status(500).json({ success: false, message: 'Failed to update status' });
+  }
+});
+
+// Admin Dashboard: All Rentals
+app.get('/api/admin/bookings', async (req, res) => {
+  try {
+    const bookings = await bookingsCollection
+      .find({})
+      .sort({ createdAt: -1 })
+      .toArray();
+    res.json({ success: true, data: bookings });
+  } catch (err) {
+    console.error('Error fetching all rentals:', err);
+    res.status(500).json({ success: false, message: 'Failed to fetch all rentals' });
   }
 });
 
