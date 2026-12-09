@@ -210,6 +210,64 @@ app.get('/api/bookings/customer', async (req, res) => {
 });
 
 // Customer Dashboard: Favorites
+app.post('/api/favorites', async (req, res) => {
+  try {
+    const {
+      userEmail,
+      equipmentId,
+      equipmentName,
+      category,
+      location,
+      rentalPrice,
+      currency,
+      rentalType,
+    } = req.body || {};
+
+    if (!userEmail || !equipmentId) {
+      return res.status(400).json({
+        success: false,
+        message: 'userEmail and equipmentId are required',
+      });
+    }
+
+    const existing = await favoritesCollection.findOne({
+      userEmail: String(userEmail).trim(),
+      equipmentId: String(equipmentId).trim(),
+    });
+
+    if (existing) {
+      return res.json({
+        success: true,
+        data: existing,
+        alreadyExists: true,
+        message: 'Already in favorites',
+      });
+    }
+
+    const doc = {
+      userEmail: String(userEmail).trim(),
+      equipmentId: String(equipmentId).trim(),
+      equipmentName: String(equipmentName || ''),
+      category: String(category || ''),
+      location: String(location || ''),
+      rentalPrice: Number(rentalPrice) || 0,
+      currency: String(currency || 'BDT'),
+      rentalType: String(rentalType || 'Daily'),
+      createdAt: new Date(),
+    };
+
+    const result = await favoritesCollection.insertOne(doc);
+    res.status(201).json({
+      success: true,
+      data: { ...doc, _id: result.insertedId },
+      message: 'Added to favorites',
+    });
+  } catch (err) {
+    console.error('Error adding favorite:', err);
+    res.status(500).json({ success: false, message: 'Failed to add favorite' });
+  }
+});
+
 app.get('/api/favorites', async (req, res) => {
   try {
     const { email = '' } = req.query;
@@ -431,6 +489,87 @@ app.get('/api/equipment/owner', async (req, res) => {
   } catch (err) {
     console.error('Error fetching owner equipment:', err);
     res.status(500).json({ success: false, message: 'Failed to fetch owner equipment' });
+  }
+});
+
+// Single Equipment Details
+app.get('/api/equipment/:id', async (req, res) => {
+  try {
+    const { id } = req.params;
+    if (!ObjectId.isValid(id)) {
+      return res.status(400).json({ success: false, message: 'Invalid equipment ID' });
+    }
+
+    const item = await equipmentCollection.findOne({ _id: new ObjectId(id) });
+    if (!item) {
+      return res.status(404).json({ success: false, message: 'Equipment not found' });
+    }
+
+    res.json({ success: true, data: item });
+  } catch (err) {
+    console.error('Error fetching equipment details:', err);
+    res.status(500).json({ success: false, message: 'Failed to fetch equipment details' });
+  }
+});
+
+// Check equipment availability & calculate total rental amount
+app.post('/api/equipment/:id/check-availability', async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { rentalStartDate, rentalEndDate, requiredQuantity = 1 } = req.body || {};
+    if (!ObjectId.isValid(id)) {
+      return res.status(400).json({ success: false, message: 'Invalid equipment ID' });
+    }
+
+    const item = await equipmentCollection.findOne({ _id: new ObjectId(id) });
+    if (!item) {
+      return res.status(404).json({ success: false, message: 'Equipment not found' });
+    }
+
+    const qty = Math.max(1, Number(requiredQuantity) || 1);
+    if (item.availableQuantity < qty) {
+      return res.status(400).json({
+        success: false,
+        available: false,
+        message: `Only ${item.availableQuantity} unit(s) available right now.`,
+      });
+    }
+
+    const start = new Date(rentalStartDate);
+    const end = new Date(rentalEndDate);
+    if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || end < start) {
+      return res.status(400).json({
+        success: false,
+        available: false,
+        message: 'Invalid rental start or end date.',
+      });
+    }
+
+    const diffDays = Math.max(
+      1,
+      Math.ceil((end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24)) + 1
+    );
+
+    let units = diffDays;
+    if (item.rentalType === 'Weekly') {
+      units = Math.ceil(diffDays / 7);
+    } else if (item.rentalType === 'Monthly') {
+      units = Math.ceil(diffDays / 30);
+    }
+
+    const totalAmount = units * Number(item.rentalPrice) * qty;
+
+    res.json({
+      success: true,
+      available: true,
+      days: diffDays,
+      billingUnits: units,
+      totalAmount,
+      currency: item.currency || 'BDT',
+    });
+  } catch (err) {
+    console.error('Error checking availability:', err);
+    res.status(500).json({ success: false, message: 'Failed to check availability' });
   }
 });
 
