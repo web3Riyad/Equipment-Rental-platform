@@ -6,12 +6,10 @@
 
 ## Live Links & Repositories
 
-| Resource | URL |
-| :--- | :--- |
-| **Live Frontend** | `https://-frontend-url.vercel.app` |
-| **Live Backend API** | `https://-backend-url.onrender.com` |
-| **Client Repository** | `https://github.com/-username/equipment-rental-frontend` |
-| **Server Repository** | `https://github.com/-username/rental-backend` |
+| Resource             | URL                                                       |
+| :------------------- | :-------------------------------------------------------- |
+| **Live Frontend**    | `https://equipment-rental-management-fronten.vercel.app/` |
+| **Live Backend API** | `https://equipment-rental-management-backend.vercel.app/` |
 
 ---
 
@@ -41,11 +39,13 @@
 ## Tech Stack & NPM Packages
 
 ### Frontend (`equipment-rental-frontend`)
+
 - **Framework:** Next.js (`16.5.1`, App Router), React (`19.3.1`), TypeScript
 - **Styling & Animation:** Tailwind CSS (`^4.3.3`), DaisyUI (`^5.8.3`), Framer Motion
 - **Authentication:** BetterAuth (`^1.7.30`), `@better-auth/mongo-adapter`, `mongodb`
 
 ### Backend (`rental-backend`)
+
 - **Runtime & Framework:** Node.js, Express (`^5.3.0`), MongoDB Driver (`^7.10.0`)
 - **Security & Auth:** `jsonwebtoken`, custom Express middlewares (`verifyToken`, `verifyRenter`, `verifyOwner`, `verifyAdmin`)
 - **Payments, Scheduling & Email:** `stripe`, `node-cron`, `nodemailer`, `dotenv`
@@ -55,6 +55,7 @@
 ## Getting Started (Run Locally)
 
 ### Prerequisites
+
 - **Node.js** `v18+` (or `v20+` recommended)
 - **MongoDB Atlas** cluster (or local MongoDB URI)
 - **Stripe** account (Test Mode secret key)
@@ -63,6 +64,7 @@
 ---
 
 ### 1. Clone the Repository
+
 ```bash
 git clone <repo-url>
 cd project
@@ -100,11 +102,13 @@ SMTP_PASS=_16_char_app_password
 ```
 
 Start the backend server:
+
 ```bash
 nodemon index.js
 # or
 node index.js
 ```
+
 The API server will run at `http://localhost:5000`.
 
 ---
@@ -112,6 +116,7 @@ The API server will run at `http://localhost:5000`.
 ### 3. Frontend Setup (`equipment-rental-frontend`)
 
 Open a new terminal window:
+
 ```bash
 cd equipment-rental-frontend
 npm install
@@ -137,30 +142,32 @@ NEXT_PUBLIC_IMGBB_API_KEY=_imgbb_api_key
 ```
 
 Start the frontend development server:
+
 ```bash
 npm run dev
 ```
-Open `http://localhost:3000` in  browser.
+
+Open `http://localhost:3000` in browser.
 
 ---
 
 ## API Overview
 
-| Access Level | Method & Endpoint | Description |
-| :--- | :--- | :--- |
-| **Public** | `GET /api/equipment/featured` | Fetch 6 approved featured equipment items |
-| **Public** | `GET /api/equipment` | Server-side search, filter, sort & pagination |
-| **Public** | `POST /api/auth/jwt` | Issue JWT token for authenticated user |
-| **Authenticated** | `GET /api/equipment/:id` | Fetch single equipment details |
-| **Authenticated** | `POST /api/equipment/:id/check-availability` | Validate stock & calculate rental amount |
-| **Authenticated** | `GET / POST / DELETE /api/favorites` | Manage user's favorite equipment |
-| **Renter** | `POST / GET / DELETE /api/bookings` | Create, view (paginated), and cancel rentals |
-| **Renter** | `POST /api/payments/create-checkout-session` | Create Stripe Checkout session |
-| **Authenticated** | `POST /api/payments/verify-session` | Verify Stripe payment & record transaction |
-| **Owner** | `POST / GET /api/equipment/owner` | List new gear & view owner analytics |
-| **Owner** | `GET /api/bookings/owner` | View paginated bookings for owner's gear |
-| **Owner / Admin** | `PATCH / DELETE /api/equipment/:id` | Update or delete equipment |
-| **Admin** | `GET /api/admin/analytics` | Platform-wide metrics & monthly booking stats |
-| **Admin** | `GET / PATCH / DELETE /api/admin/users` | Manage users and assign roles |
-| **Admin** | `GET / PATCH /api/admin/equipment` | Moderate equipment (`Approved` / `Rejected`) |
-| **Admin** | `GET /api/admin/bookings` | Monitor all platform rental bookings |
+| Access Level      | Method & Endpoint                            | Description                                   |
+| :---------------- | :------------------------------------------- | :-------------------------------------------- |
+| **Public**        | `GET /api/equipment/featured`                | Fetch 6 approved featured equipment items     |
+| **Public**        | `GET /api/equipment`                         | Server-side search, filter, sort & pagination |
+| **Public**        | `POST /api/auth/jwt`                         | Issue JWT token for authenticated user        |
+| **Authenticated** | `GET /api/equipment/:id`                     | Fetch single equipment details                |
+| **Authenticated** | `POST /api/equipment/:id/check-availability` | Validate stock & calculate rental amount      |
+| **Authenticated** | `GET / POST / DELETE /api/favorites`         | Manage user's favorite equipment              |
+| **Renter**        | `POST / GET / DELETE /api/bookings`          | Create, view (paginated), and cancel rentals  |
+| **Renter**        | `POST /api/payments/create-checkout-session` | Create Stripe Checkout session                |
+| **Authenticated** | `POST /api/payments/verify-session`          | Verify Stripe payment & record transaction    |
+| **Owner**         | `POST / GET /api/equipment/owner`            | List new gear & view owner analytics          |
+| **Owner**         | `GET /api/bookings/owner`                    | View paginated bookings for owner's gear      |
+| **Owner / Admin** | `PATCH / DELETE /api/equipment/:id`          | Update or delete equipment                    |
+| **Admin**         | `GET /api/admin/analytics`                   | Platform-wide metrics & monthly booking stats |
+| **Admin**         | `GET / PATCH / DELETE /api/admin/users`      | Manage users and assign roles                 |
+| **Admin**         | `GET / PATCH /api/admin/equipment`           | Moderate equipment (`Approved` / `Rejected`)  |
+| **Admin**         | `GET /api/admin/bookings`                    | Monitor all platform rental bookings          |
