@@ -1,5 +1,6 @@
 import cron from 'node-cron';
 import { ObjectId } from 'mongodb';
+import { sendBookingCompletedEmails } from '../utils/emailService.js';
 
 /**
  * Marks active/confirmed bookings as Completed once their rentalEndDate has passed
@@ -60,6 +61,9 @@ export async function completeExpiredBookings({
             }
           );
         }
+
+        // Send completion email notifications to Renter and Equipment Owner
+        await sendBookingCompletedEmails(booking);
       }
     }
   }
