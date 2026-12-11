@@ -412,7 +412,7 @@ const AllEquipmentContent: React.FC = () => {
 
               {/* Pagination Controls */}
               {totalPages > 1 && (
-                <div className="mt-10 flex items-center justify-center gap-2">
+                <div className="mt-10 flex flex-wrap items-center justify-center gap-2">
                   <button
                     type="button"
                     disabled={page <= 1}
