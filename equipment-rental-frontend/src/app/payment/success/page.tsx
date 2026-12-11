@@ -3,6 +3,8 @@
 import React, { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
+import { useSession } from "../../../../lib/auth-client";
+import { getAuthHeaders } from "../../../../lib/auth-token";
 
 const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
@@ -16,6 +18,7 @@ interface VerifiedPaymentData {
 
 const PaymentSuccessContent = () => {
   const searchParams = useSearchParams();
+  const { data: session, isPending } = useSession();
   const sessionId = searchParams.get("session_id") || "";
   const bookingId = searchParams.get("bookingId") || "";
 
@@ -30,16 +33,19 @@ const PaymentSuccessContent = () => {
   );
 
   useEffect(() => {
-    if (!sessionId || !bookingId) return;
+    if (!sessionId || !bookingId || isPending) return;
     let mounted = true;
 
     const verifyPayment = async () => {
       try {
+        const authHeaders = await getAuthHeaders(
+          session?.user?.email || undefined
+        );
         const res = await fetch(
           `${API_BASE_URL}/api/payments/verify-session`,
           {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
+            headers: { "Content-Type": "application/json", ...authHeaders },
             body: JSON.stringify({ sessionId, bookingId }),
           }
         );
@@ -78,7 +84,7 @@ const PaymentSuccessContent = () => {
     return () => {
       mounted = false;
     };
-  }, [sessionId, bookingId]);
+  }, [sessionId, bookingId, isPending, session?.user?.email]);
 
   return (
     <main className="flex flex-1 items-center justify-center bg-[#FFF7ED] px-4 py-14 text-[#0F172A] transition-colors dark:bg-[#0B1120] dark:text-[#FFF7ED]">

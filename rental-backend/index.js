@@ -5,6 +5,8 @@ import express from 'express';
 import 'dotenv/config';
 import { MongoClient, ObjectId } from 'mongodb';
 import Stripe from 'stripe';
+import jwt from 'jsonwebtoken';
+import { createAuthMiddleware, JWT_SECRET } from './middleware/authMiddleware.js';
 
 const stripe = process.env.STRIPE_SECRET_KEY
   ? new Stripe(process.env.STRIPE_SECRET_KEY)
@@ -41,6 +43,14 @@ let favoritesCollection;
 let usersCollection;
 let paymentsCollection;
 
+const {
+  verifyToken,
+  verifyRenter,
+  verifyOwner,
+  verifyAdmin,
+  verifyOwnerOrAdmin,
+} = createAuthMiddleware(() => usersCollection);
+
 export async function connectToMongoDB() {
   await client.connect();
   const db = client.db('EquipRentalDatabase');
@@ -55,6 +65,38 @@ export async function connectToMongoDB() {
 
 app.get('/', (req, res) => {
   res.send('EquipRent API is running!');
+});
+
+// Issue JWT token for authenticated user session
+app.post('/api/auth/jwt', async (req, res) => {
+  try {
+    const { email } = req.body || {};
+    if (!email || typeof email !== 'string') {
+      return res.status(400).json({ success: false, message: 'Email is required' });
+    }
+
+    const cleanEmail = email.trim();
+    const dbUser = await usersCollection.findOne({ email: cleanEmail });
+    if (!dbUser) {
+      return res.status(404).json({ success: false, message: 'User not found' });
+    }
+
+    const role = dbUser.role || 'Customer';
+    const token = jwt.sign(
+      {
+        userId: dbUser._id?.toString() || dbUser.id,
+        email: cleanEmail,
+        role,
+      },
+      JWT_SECRET,
+      { expiresIn: '7d' }
+    );
+
+    res.json({ success: true, token, role });
+  } catch (err) {
+    console.error('Error issuing JWT:', err);
+    res.status(500).json({ success: false, message: 'Failed to issue token' });
+  }
 });
 
 // Featured Equipment: 6 approved items using MongoDB limit
@@ -163,7 +205,7 @@ app.get('/api/equipment', async (req, res) => {
 });
 
 // Customer Dashboard: Create Pending Booking on Confirm & Proceed
-app.post('/api/bookings', async (req, res) => {
+app.post('/api/bookings', verifyToken, verifyRenter, async (req, res) => {
   try {
     const {
       equipmentId,
@@ -238,7 +280,7 @@ app.post('/api/bookings', async (req, res) => {
 });
 
 // Customer Dashboard: My Rentals (paginated)
-app.get('/api/bookings/customer', async (req, res) => {
+app.get('/api/bookings/customer', verifyToken, verifyRenter, async (req, res) => {
   try {
     const { email = '', page = '1', limit = '5' } = req.query;
     if (typeof email !== 'string' || !email.trim()) {
@@ -289,7 +331,7 @@ app.get('/api/bookings/customer', async (req, res) => {
 });
 
 // Customer Dashboard: Cancel unpaid Pending booking
-app.delete('/api/bookings/:id', async (req, res) => {
+app.delete('/api/bookings/:id', verifyToken, verifyRenter, async (req, res) => {
   try {
     const { id } = req.params;
     if (!ObjectId.isValid(id)) {
@@ -316,7 +358,7 @@ app.delete('/api/bookings/:id', async (req, res) => {
 });
 
 // Customer Dashboard: Favorites
-app.post('/api/favorites', async (req, res) => {
+app.post('/api/favorites', verifyToken, async (req, res) => {
   try {
     const {
       userEmail,
@@ -374,7 +416,7 @@ app.post('/api/favorites', async (req, res) => {
   }
 });
 
-app.get('/api/favorites', async (req, res) => {
+app.get('/api/favorites', verifyToken, async (req, res) => {
   try {
     const { email = '' } = req.query;
     if (typeof email !== 'string' || !email.trim()) {
@@ -393,7 +435,7 @@ app.get('/api/favorites', async (req, res) => {
   }
 });
 
-app.delete('/api/favorites/:id', async (req, res) => {
+app.delete('/api/favorites/:id', verifyToken, async (req, res) => {
   try {
     const { id } = req.params;
     if (!ObjectId.isValid(id)) {
@@ -461,7 +503,7 @@ app.patch('/api/users/profile', async (req, res) => {
 });
 
 // Owner Dashboard: Add Equipment (default status: Pending)
-app.post('/api/equipment', async (req, res) => {
+app.post('/api/equipment', verifyToken, verifyOwner, async (req, res) => {
   try {
     const body = req.body || {};
     const {
@@ -526,7 +568,7 @@ app.post('/api/equipment', async (req, res) => {
 });
 
 // Owner Dashboard: My Equipment + Owner Analytics
-app.get('/api/equipment/owner', async (req, res) => {
+app.get('/api/equipment/owner', verifyToken, verifyOwner, async (req, res) => {
   try {
     const { email = '' } = req.query;
     if (typeof email !== 'string' || !email.trim()) {
@@ -599,7 +641,7 @@ app.get('/api/equipment/owner', async (req, res) => {
 });
 
 // Single Equipment Details
-app.get('/api/equipment/:id', async (req, res) => {
+app.get('/api/equipment/:id', verifyToken, async (req, res) => {
   try {
     const { id } = req.params;
     if (!ObjectId.isValid(id)) {
@@ -619,7 +661,7 @@ app.get('/api/equipment/:id', async (req, res) => {
 });
 
 // Check equipment availability & calculate total rental amount
-app.post('/api/equipment/:id/check-availability', async (req, res) => {
+app.post('/api/equipment/:id/check-availability', verifyToken, async (req, res) => {
   try {
     const { id } = req.params;
     const { rentalStartDate, rentalEndDate, requiredQuantity = 1 } = req.body || {};
@@ -680,11 +722,25 @@ app.post('/api/equipment/:id/check-availability', async (req, res) => {
 });
 
 // Owner Dashboard: Update Equipment
-app.patch('/api/equipment/:id', async (req, res) => {
+app.patch('/api/equipment/:id', verifyToken, verifyOwnerOrAdmin, async (req, res) => {
   try {
     const { id } = req.params;
     if (!ObjectId.isValid(id)) {
       return res.status(400).json({ success: false, message: 'Invalid equipment ID' });
+    }
+
+    const existing = await equipmentCollection.findOne({ _id: new ObjectId(id) });
+    if (!existing) {
+      return res.status(404).json({ success: false, message: 'Equipment not found' });
+    }
+    if (
+      (req.user?.role || '').toLowerCase() === 'owner' &&
+      existing.owner?.email !== req.user?.email
+    ) {
+      return res.status(403).json({
+        success: false,
+        message: 'Forbidden: You can only update your own equipment',
+      });
     }
 
     const allowed = [
@@ -729,11 +785,25 @@ app.patch('/api/equipment/:id', async (req, res) => {
 });
 
 // Owner Dashboard: Delete Equipment
-app.delete('/api/equipment/:id', async (req, res) => {
+app.delete('/api/equipment/:id', verifyToken, verifyOwnerOrAdmin, async (req, res) => {
   try {
     const { id } = req.params;
     if (!ObjectId.isValid(id)) {
       return res.status(400).json({ success: false, message: 'Invalid equipment ID' });
+    }
+
+    const existing = await equipmentCollection.findOne({ _id: new ObjectId(id) });
+    if (!existing) {
+      return res.status(404).json({ success: false, message: 'Equipment not found' });
+    }
+    if (
+      (req.user?.role || '').toLowerCase() === 'owner' &&
+      existing.owner?.email !== req.user?.email
+    ) {
+      return res.status(403).json({
+        success: false,
+        message: 'Forbidden: You can only delete your own equipment',
+      });
     }
 
     const result = await equipmentCollection.deleteOne({ _id: new ObjectId(id) });
@@ -749,7 +819,7 @@ app.delete('/api/equipment/:id', async (req, res) => {
 });
 
 // Owner Dashboard: My Equipment Rentals
-app.get('/api/bookings/owner', async (req, res) => {
+app.get('/api/bookings/owner', verifyToken, verifyOwner, async (req, res) => {
   try {
     const { email = '' } = req.query;
     if (typeof email !== 'string' || !email.trim()) {
@@ -770,7 +840,7 @@ app.get('/api/bookings/owner', async (req, res) => {
 });
 
 // Admin Dashboard: Platform Analytics
-app.get('/api/admin/analytics', async (req, res) => {
+app.get('/api/admin/analytics', verifyToken, verifyAdmin, async (req, res) => {
   try {
     const [
       totalUsers,
@@ -834,7 +904,7 @@ app.get('/api/admin/analytics', async (req, res) => {
 });
 
 // Admin Dashboard: All Users & Role Management
-app.get('/api/admin/users', async (req, res) => {
+app.get('/api/admin/users', verifyToken, verifyAdmin, async (req, res) => {
   try {
     const users = await usersCollection.find({}).sort({ createdAt: -1 }).toArray();
     res.json({ success: true, data: users });
@@ -844,7 +914,7 @@ app.get('/api/admin/users', async (req, res) => {
   }
 });
 
-app.patch('/api/admin/users/:id/role', async (req, res) => {
+app.patch('/api/admin/users/:id/role', verifyToken, verifyAdmin, async (req, res) => {
   try {
     const { id } = req.params;
     const { role } = req.body || {};
@@ -870,7 +940,7 @@ app.patch('/api/admin/users/:id/role', async (req, res) => {
   }
 });
 
-app.delete('/api/admin/users/:id', async (req, res) => {
+app.delete('/api/admin/users/:id', verifyToken, verifyAdmin, async (req, res) => {
   try {
     const { id } = req.params;
     const filter = ObjectId.isValid(id) ? { _id: new ObjectId(id) } : { id };
@@ -888,7 +958,7 @@ app.delete('/api/admin/users/:id', async (req, res) => {
 });
 
 // Admin Dashboard: All Equipment & Moderation
-app.get('/api/admin/equipment', async (req, res) => {
+app.get('/api/admin/equipment', verifyToken, verifyAdmin, async (req, res) => {
   try {
     const items = await equipmentCollection
       .find({})
@@ -901,7 +971,7 @@ app.get('/api/admin/equipment', async (req, res) => {
   }
 });
 
-app.patch('/api/admin/equipment/:id/status', async (req, res) => {
+app.patch('/api/admin/equipment/:id/status', verifyToken, verifyAdmin, async (req, res) => {
   try {
     const { id } = req.params;
     const { status } = req.body || {};
@@ -936,7 +1006,7 @@ app.patch('/api/admin/equipment/:id/status', async (req, res) => {
 });
 
 // Admin Dashboard: All Rentals
-app.get('/api/admin/bookings', async (req, res) => {
+app.get('/api/admin/bookings', verifyToken, verifyAdmin, async (req, res) => {
   try {
     const bookings = await bookingsCollection
       .find({})
@@ -950,7 +1020,7 @@ app.get('/api/admin/bookings', async (req, res) => {
 });
 
 // Stripe Payment: Create Checkout Session & Pending Booking
-app.post('/api/payments/create-checkout-session', async (req, res) => {
+app.post('/api/payments/create-checkout-session', verifyToken, verifyRenter, async (req, res) => {
   try {
     if (!stripe) {
       return res.status(500).json({
@@ -1086,7 +1156,7 @@ app.post('/api/payments/create-checkout-session', async (req, res) => {
 });
 
 // Stripe Payment: Verify Session, Update Booking & Record Payment
-app.post('/api/payments/verify-session', async (req, res) => {
+app.post('/api/payments/verify-session', verifyToken, async (req, res) => {
   try {
     if (!stripe) {
       return res.status(500).json({

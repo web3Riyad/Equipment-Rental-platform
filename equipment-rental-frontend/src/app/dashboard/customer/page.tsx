@@ -3,6 +3,7 @@
 import React, { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useSession } from "../../../../lib/auth-client";
+import { getAuthHeaders } from "../../../../lib/auth-token";
 import CustomerRentalsTab, {
   CustomerBooking,
 } from "../../../component/dashboard/CustomerRentalsTab";
@@ -93,10 +94,12 @@ const CustomerDashboardContent = () => {
       try {
         setRentalsLoading(true);
         setRentalsError(null);
+        const authHeaders = await getAuthHeaders(userEmail);
         const res = await fetch(
           `${API_BASE_URL}/api/bookings/customer?email=${encodeURIComponent(
             userEmail
-          )}&page=${rentalsPage}&limit=5`
+          )}&page=${rentalsPage}&limit=5`,
+          { headers: authHeaders }
         );
         if (!res.ok) throw new Error("Failed to load rentals");
         const json = await res.json();
@@ -127,11 +130,13 @@ const CustomerDashboardContent = () => {
       try {
         setFavoritesLoading(true);
         setFavoritesError(null);
+        const authHeaders = await getAuthHeaders(userEmail);
         const [favRes, profRes] = await Promise.all([
           fetch(
             `${API_BASE_URL}/api/favorites?email=${encodeURIComponent(
               userEmail
-            )}`
+            )}`,
+            { headers: authHeaders }
           ),
           fetch(
             `${API_BASE_URL}/api/users/profile?email=${encodeURIComponent(
@@ -178,8 +183,10 @@ const CustomerDashboardContent = () => {
   const handleRemoveFavorite = async (id: string) => {
     setRemovingId(id);
     try {
+      const authHeaders = await getAuthHeaders(userEmail);
       const res = await fetch(`${API_BASE_URL}/api/favorites/${id}`, {
         method: "DELETE",
+        headers: authHeaders,
       });
       if (!res.ok) throw new Error("Failed");
       setFavorites((prev) => prev.filter((item) => item._id !== id));
@@ -194,11 +201,12 @@ const CustomerDashboardContent = () => {
   const handlePayNow = async (booking: CustomerBooking) => {
     setPayingId(booking._id);
     try {
+      const authHeaders = await getAuthHeaders(userEmail);
       const res = await fetch(
         `${API_BASE_URL}/api/payments/create-checkout-session`,
         {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: { "Content-Type": "application/json", ...authHeaders },
           body: JSON.stringify({
             bookingId: booking._id,
           }),
@@ -221,8 +229,10 @@ const CustomerDashboardContent = () => {
   const handleCancelBooking = async (bookingId: string) => {
     setCancellingId(bookingId);
     try {
+      const authHeaders = await getAuthHeaders(userEmail);
       const res = await fetch(`${API_BASE_URL}/api/bookings/${bookingId}`, {
         method: "DELETE",
+        headers: authHeaders,
       });
       const json = await res.json();
       if (!res.ok) {

@@ -3,6 +3,7 @@
 import React, { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useSession } from "../../../../lib/auth-client";
+import { getAuthHeaders } from "../../../../lib/auth-token";
 import AdminUsersTab from "../../../component/dashboard/AdminUsersTab";
 import AdminEquipmentTab from "../../../component/dashboard/AdminEquipmentTab";
 import AdminRentalsTab from "../../../component/dashboard/AdminRentalsTab";
@@ -77,11 +78,12 @@ const AdminDashboardContent = () => {
 
     const loadAdminData = async () => {
       try {
+        const authHeaders = await getAuthHeaders(userEmail);
         const [anRes, usrRes, eqRes, bkRes, profRes] = await Promise.all([
-          fetch(`${API_BASE_URL}/api/admin/analytics`),
-          fetch(`${API_BASE_URL}/api/admin/users`),
-          fetch(`${API_BASE_URL}/api/admin/equipment`),
-          fetch(`${API_BASE_URL}/api/admin/bookings`),
+          fetch(`${API_BASE_URL}/api/admin/analytics`, { headers: authHeaders }),
+          fetch(`${API_BASE_URL}/api/admin/users`, { headers: authHeaders }),
+          fetch(`${API_BASE_URL}/api/admin/equipment`, { headers: authHeaders }),
+          fetch(`${API_BASE_URL}/api/admin/bookings`, { headers: authHeaders }),
           fetch(
             `${API_BASE_URL}/api/users/profile?email=${encodeURIComponent(
               userEmail
@@ -150,9 +152,10 @@ const AdminDashboardContent = () => {
 
   const handleChangeRole = async (userId, role) => {
     try {
+      const authHeaders = await getAuthHeaders(userEmail);
       const res = await fetch(`${API_BASE_URL}/api/admin/users/${userId}/role`, {
         method: "PATCH",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...authHeaders },
         body: JSON.stringify({ role }),
       });
       if (!res.ok) throw new Error("Failed");
@@ -167,8 +170,10 @@ const AdminDashboardContent = () => {
 
   const handleDeleteUser = async (userId) => {
     try {
+      const authHeaders = await getAuthHeaders(userEmail);
       const res = await fetch(`${API_BASE_URL}/api/admin/users/${userId}`, {
         method: "DELETE",
+        headers: authHeaders,
       });
       if (!res.ok) throw new Error("Failed");
       setUsers((prev) => prev.filter((u) => u._id !== userId));
@@ -181,11 +186,12 @@ const AdminDashboardContent = () => {
 
   const handleChangeEquipmentStatus = async (id, status) => {
     try {
+      const authHeaders = await getAuthHeaders(userEmail);
       const res = await fetch(
         `${API_BASE_URL}/api/admin/equipment/${id}/status`,
         {
           method: "PATCH",
-          headers: { "Content-Type": "application/json" },
+          headers: { "Content-Type": "application/json", ...authHeaders },
           body: JSON.stringify({ status }),
         }
       );
@@ -202,9 +208,10 @@ const AdminDashboardContent = () => {
 
   const handleUpdateEquipment = async (id, updates) => {
     try {
+      const authHeaders = await getAuthHeaders(userEmail);
       const res = await fetch(`${API_BASE_URL}/api/equipment/${id}`, {
         method: "PATCH",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...authHeaders },
         body: JSON.stringify(updates),
       });
       if (!res.ok) throw new Error("Failed");
@@ -220,8 +227,10 @@ const AdminDashboardContent = () => {
 
   const handleDeleteEquipment = async (id) => {
     try {
+      const authHeaders = await getAuthHeaders(userEmail);
       const res = await fetch(`${API_BASE_URL}/api/equipment/${id}`, {
         method: "DELETE",
+        headers: authHeaders,
       });
       if (!res.ok) throw new Error("Failed");
       setEquipment((prev) => prev.filter((item) => item._id !== id));

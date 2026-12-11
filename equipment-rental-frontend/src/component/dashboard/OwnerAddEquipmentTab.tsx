@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { getAuthHeaders } from "../../../lib/auth-token";
 
 interface OwnerAddEquipmentTabProps {
   owner: {
@@ -93,9 +94,10 @@ const OwnerAddEquipmentTab: React.FC<OwnerAddEquipmentTabProps> = ({
 
     setIsSubmitting(true);
     try {
+      const authHeaders = await getAuthHeaders(owner.email);
       const res = await fetch(`${API_BASE_URL}/api/equipment`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...authHeaders },
         body: JSON.stringify({
           name: name.trim(),
           description: description.trim(),

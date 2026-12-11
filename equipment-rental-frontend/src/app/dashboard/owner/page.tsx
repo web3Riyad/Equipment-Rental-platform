@@ -3,6 +3,7 @@
 import React, { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useSession } from "../../../../lib/auth-client";
+import { getAuthHeaders } from "../../../../lib/auth-token";
 import OwnerAddEquipmentTab from "../../../component/dashboard/OwnerAddEquipmentTab";
 import OwnerMyEquipmentTab, {
   OwnerEquipmentItem,
@@ -95,16 +96,19 @@ const OwnerDashboardContent = () => {
 
     const fetchOwnerData = async () => {
       try {
+        const authHeaders = await getAuthHeaders(userEmail);
         const [eqRes, bkRes, profRes] = await Promise.all([
           fetch(
             `${API_BASE_URL}/api/equipment/owner?email=${encodeURIComponent(
               userEmail
-            )}`
+            )}`,
+            { headers: authHeaders }
           ),
           fetch(
             `${API_BASE_URL}/api/bookings/owner?email=${encodeURIComponent(
               userEmail
-            )}`
+            )}`,
+            { headers: authHeaders }
           ),
           fetch(
             `${API_BASE_URL}/api/users/profile?email=${encodeURIComponent(
@@ -161,8 +165,10 @@ const OwnerDashboardContent = () => {
 
   const handleDeleteEquipment = async (id: string) => {
     try {
+      const authHeaders = await getAuthHeaders(userEmail);
       const res = await fetch(`${API_BASE_URL}/api/equipment/${id}`, {
         method: "DELETE",
+        headers: authHeaders,
       });
       if (!res.ok) throw new Error("Failed");
       setItems((prev) => prev.filter((item) => item._id !== id));
@@ -177,9 +183,10 @@ const OwnerDashboardContent = () => {
     updates: Partial<OwnerEquipmentItem>
   ) => {
     try {
+      const authHeaders = await getAuthHeaders(userEmail);
       const res = await fetch(`${API_BASE_URL}/api/equipment/${id}`, {
         method: "PATCH",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...authHeaders },
         body: JSON.stringify(updates),
       });
       if (!res.ok) throw new Error("Failed");

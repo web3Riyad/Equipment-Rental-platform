@@ -4,6 +4,7 @@ import React, { Suspense, useEffect, useState, useSyncExternalStore } from "reac
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useSession } from "../../../lib/auth-client";
+import { getAuthHeaders } from "../../../lib/auth-token";
 import { PendingBookingPayload } from "../../component/equipment/BookingModal";
 
 const API_BASE_URL =
@@ -51,11 +52,12 @@ const PaymentPageContent = () => {
     setIsRedirecting(true);
 
     try {
+      const authHeaders = await getAuthHeaders(session.user.email);
       const res = await fetch(
         `${API_BASE_URL}/api/payments/create-checkout-session`,
         {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: { "Content-Type": "application/json", ...authHeaders },
           body: JSON.stringify({
             ...booking,
             customerName: session.user.name || "Customer",

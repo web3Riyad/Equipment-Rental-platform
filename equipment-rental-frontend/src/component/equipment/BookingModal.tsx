@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
+import { getAuthHeaders } from "../../../lib/auth-token";
 
 export interface BookingEquipmentSummary {
   _id: string;
@@ -35,6 +36,7 @@ export interface PendingBookingPayload {
 
 interface BookingModalProps {
   equipment: BookingEquipmentSummary;
+  userEmail: string;
   onClose: () => void;
   onConfirmBooking: (payload: PendingBookingPayload) => Promise<void>;
   showToast: (type: "success" | "error", message: string) => void;
@@ -45,6 +47,7 @@ const API_BASE_URL =
 
 const BookingModal: React.FC<BookingModalProps> = ({
   equipment,
+  userEmail,
   onClose,
   onConfirmBooking,
   showToast,
@@ -110,11 +113,12 @@ const BookingModal: React.FC<BookingModalProps> = ({
 
     setIsChecking(true);
     try {
+      const authHeaders = await getAuthHeaders(userEmail);
       const res = await fetch(
         `${API_BASE_URL}/api/equipment/${equipment._id}/check-availability`,
         {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: { "Content-Type": "application/json", ...authHeaders },
           body: JSON.stringify({
             rentalStartDate,
             rentalEndDate,

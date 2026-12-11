@@ -4,6 +4,7 @@ import React, { useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { authClient, useSession } from "../../lib/auth-client";
+import { clearAuthToken } from "../../lib/auth-token";
 
 export interface NavbarUser {
   name?: string;
@@ -83,6 +84,7 @@ const Navbar: React.FC<NavbarProps> = ({ user = null, onLogout }) => {
     }
     setIsLoggingOut(true);
     try {
+      clearAuthToken();
       await authClient.signOut();
       await refetch();
       router.push("/signin");

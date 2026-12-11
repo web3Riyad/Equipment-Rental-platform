@@ -5,6 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useSession } from "../../../../lib/auth-client";
+import { getAuthHeaders } from "../../../../lib/auth-token";
 import BookingModal, {
   PendingBookingPayload,
 } from "../../../component/equipment/BookingModal";
@@ -78,12 +79,16 @@ const EquipmentDetailsContent = () => {
         setIsLoading(true);
         setError(null);
 
+        const authHeaders = await getAuthHeaders(userEmail);
         const [eqRes, favRes] = await Promise.all([
-          fetch(`${API_BASE_URL}/api/equipment/${equipmentId}`),
+          fetch(`${API_BASE_URL}/api/equipment/${equipmentId}`, {
+            headers: authHeaders,
+          }),
           fetch(
             `${API_BASE_URL}/api/favorites?email=${encodeURIComponent(
               userEmail
-            )}`
+            )}`,
+            { headers: authHeaders }
           ),
         ]);
 
@@ -120,9 +125,11 @@ const EquipmentDetailsContent = () => {
     if (!equipment || !userEmail) return;
     setFavBusy(true);
     try {
+      const authHeaders = await getAuthHeaders(userEmail);
       if (favoriteId) {
         const res = await fetch(`${API_BASE_URL}/api/favorites/${favoriteId}`, {
           method: "DELETE",
+          headers: authHeaders,
         });
         if (!res.ok) throw new Error("Failed");
         setFavoriteId(null);
@@ -130,7 +137,7 @@ const EquipmentDetailsContent = () => {
       } else {
         const res = await fetch(`${API_BASE_URL}/api/favorites`, {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: { "Content-Type": "application/json", ...authHeaders },
           body: JSON.stringify({
             userEmail,
             equipmentId: equipment._id,
@@ -156,9 +163,10 @@ const EquipmentDetailsContent = () => {
 
   const handleConfirmBooking = async (payload: PendingBookingPayload) => {
     try {
+      const authHeaders = await getAuthHeaders(userEmail);
       const res = await fetch(`${API_BASE_URL}/api/bookings`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...authHeaders },
         body: JSON.stringify({
           ...payload,
           customerName: session?.user?.name || "Customer",
@@ -387,6 +395,7 @@ const EquipmentDetailsContent = () => {
       {bookingModalOpen && equipment && (
         <BookingModal
           equipment={equipment}
+          userEmail={userEmail}
           onClose={() => setBookingModalOpen(false)}
           onConfirmBooking={handleConfirmBooking}
           showToast={showToast}
