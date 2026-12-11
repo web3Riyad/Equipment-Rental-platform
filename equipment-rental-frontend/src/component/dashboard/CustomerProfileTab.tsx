@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { uploadImageToImgbb } from "../../../lib/imgbb";
 
 export interface UserProfileData {
   name: string;
@@ -23,7 +24,26 @@ const CustomerProfileTab: React.FC<CustomerProfileTabProps> = ({
   const [image, setImage] = useState(profile.image);
   const [phone, setPhone] = useState(profile.phone);
   const [address, setAddress] = useState(profile.address);
+  const [isUploading, setIsUploading] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
+
+  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadError(null);
+    setIsUploading(true);
+    try {
+      const url = await uploadImageToImgbb(file);
+      setImage(url);
+    } catch (err) {
+      setUploadError(
+        err instanceof Error ? err.message : "Failed to upload image."
+      );
+    } finally {
+      setIsUploading(false);
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -101,8 +121,29 @@ const CustomerProfileTab: React.FC<CustomerProfileTabProps> = ({
           </div>
 
           <div className="form-control">
+            <label htmlFor="profile-image-file" className="label">
+              <span className="label-text font-medium">
+                Upload Profile Photo (Local → ImgBB)
+              </span>
+            </label>
+            <input
+              id="profile-image-file"
+              type="file"
+              accept="image/*"
+              onChange={handleImageUpload}
+              disabled={isSaving || isUploading}
+              className="file-input file-input-bordered w-full text-sm"
+            />
+            {uploadError && (
+              <span className="mt-1 text-xs text-error">{uploadError}</span>
+            )}
+          </div>
+
+          <div className="form-control">
             <label htmlFor="profile-image" className="label">
-              <span className="label-text font-medium">Profile Image URL</span>
+              <span className="label-text font-medium">
+                Or Profile Image URL (ImgBB)
+              </span>
             </label>
             <input
               id="profile-image"
@@ -110,7 +151,7 @@ const CustomerProfileTab: React.FC<CustomerProfileTabProps> = ({
               placeholder="https://i.ibb.co/..."
               value={image}
               onChange={(e) => setImage(e.target.value)}
-              disabled={isSaving}
+              disabled={isSaving || isUploading}
               className="input input-bordered w-full focus:input-warning"
             />
           </div>
@@ -133,10 +174,10 @@ const CustomerProfileTab: React.FC<CustomerProfileTabProps> = ({
 
         <button
           type="submit"
-          disabled={isSaving}
+          disabled={isSaving || isUploading}
           className="rounded-xl bg-[#0F172A] px-6 py-3 text-sm font-semibold text-[#FFF7ED] shadow-sm transition-colors hover:bg-[#F59E0B] hover:text-[#0F172A] disabled:opacity-60 dark:bg-[#F59E0B] dark:text-[#0F172A] dark:hover:bg-[#F97316] dark:hover:text-[#FFF7ED]"
         >
-          {isSaving ? "Saving..." : "Update Profile"}
+          {isUploading ? "Uploading photo..." : isSaving ? "Saving..." : "Update Profile"}
         </button>
       </form>
     </div>

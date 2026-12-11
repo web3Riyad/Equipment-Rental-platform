@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { signIn, signUp } from "../../../lib/auth-client";
+import { uploadImageToImgbb } from "../../../lib/imgbb";
 
 const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
@@ -40,6 +41,7 @@ const SignUpPage = () => {
   const [photoUrl, setPhotoUrl] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -67,6 +69,24 @@ const SignUpPage = () => {
       return "Password must contain at least one lowercase letter.";
     }
     return null;
+  };
+
+  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setIsUploadingPhoto(true);
+    try {
+      const url = await uploadImageToImgbb(file);
+      setPhotoUrl(url);
+      showToast("success", "Profile photo uploaded to ImgBB!");
+    } catch (err) {
+      showToast(
+        "error",
+        err instanceof Error ? err.message : "Failed to upload photo."
+      );
+    } finally {
+      setIsUploadingPhoto(false);
+    }
   };
 
   const handleSignUp = async (e: React.FormEvent<HTMLFormElement>) => {
@@ -339,9 +359,25 @@ const SignUpPage = () => {
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div className="form-control">
+                  <label htmlFor="photoFile" className="label">
+                    <span className="label-text text-xs font-semibold">
+                      Upload Photo (Local → ImgBB)
+                    </span>
+                  </label>
+                  <input
+                    id="photoFile"
+                    type="file"
+                    accept="image/*"
+                    onChange={handlePhotoUpload}
+                    disabled={isLoading || isGoogleLoading || isUploadingPhoto}
+                    className="file-input file-input-bordered w-full text-sm"
+                  />
+                </div>
+
+                <div className="form-control">
                   <label htmlFor="photoUrl" className="label">
                     <span className="label-text text-xs font-semibold">
-                      Photo URL
+                      Or Photo URL (ImgBB)
                     </span>
                   </label>
                   <input
@@ -350,40 +386,40 @@ const SignUpPage = () => {
                     placeholder="https://i.ibb.co/..."
                     value={photoUrl}
                     onChange={(e) => setPhotoUrl(e.target.value)}
-                    disabled={isLoading || isGoogleLoading}
+                    disabled={isLoading || isGoogleLoading || isUploadingPhoto}
                     className="input input-bordered w-full text-sm focus:input-warning"
                   />
                 </div>
+              </div>
 
-                <div className="form-control">
-                  <label htmlFor="password" className="label">
-                    <span className="label-text text-xs font-semibold">
-                      Create password
-                    </span>
-                  </label>
-                  <div className="relative">
-                    <input
-                      id="password"
-                      type={showPassword ? "text" : "password"}
-                      autoComplete="new-password"
-                      placeholder="At least 6 characters"
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      required
-                      disabled={isLoading || isGoogleLoading}
-                      className="input input-bordered w-full pr-12 text-sm focus:input-warning"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowPassword((prev) => !prev)}
-                      aria-label={
-                        showPassword ? "Hide password" : "Show password"
-                      }
-                      className="btn btn-ghost btn-xs absolute top-1/2 right-2 -translate-y-1/2 text-base-content/60"
-                    >
-                      {showPassword ? "Hide" : "Show"}
-                    </button>
-                  </div>
+              <div className="form-control">
+                <label htmlFor="password" className="label">
+                  <span className="label-text text-xs font-semibold">
+                    Create password
+                  </span>
+                </label>
+                <div className="relative">
+                  <input
+                    id="password"
+                    type={showPassword ? "text" : "password"}
+                    autoComplete="new-password"
+                    placeholder="At least 6 characters"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    required
+                    disabled={isLoading || isGoogleLoading}
+                    className="input input-bordered w-full pr-12 text-sm focus:input-warning"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    aria-label={
+                      showPassword ? "Hide password" : "Show password"
+                    }
+                    className="btn btn-ghost btn-xs absolute top-1/2 right-2 -translate-y-1/2 text-base-content/60"
+                  >
+                    {showPassword ? "Hide" : "Show"}
+                  </button>
                 </div>
               </div>
 
@@ -420,10 +456,14 @@ const SignUpPage = () => {
 
               <button
                 type="submit"
-                disabled={isLoading || isGoogleLoading}
+                disabled={isLoading || isGoogleLoading || isUploadingPhoto}
                 className="w-full rounded-xl bg-[#0F172A] px-6 py-3 text-sm font-semibold text-[#FFF7ED] shadow-sm transition-colors hover:bg-[#F59E0B] hover:text-[#0F172A] disabled:opacity-60 dark:bg-[#F59E0B] dark:text-[#0F172A] dark:hover:bg-[#F97316] dark:hover:text-[#FFF7ED]"
               >
-                {isLoading ? "Creating account..." : "Create account"}
+                {isUploadingPhoto
+                  ? "Uploading photo..."
+                  : isLoading
+                    ? "Creating account..."
+                    : "Create account"}
               </button>
             </form>
 

@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { getAuthHeaders } from "../../../lib/auth-token";
+import { uploadImageToImgbb } from "../../../lib/imgbb";
 
 interface OwnerAddEquipmentTabProps {
   owner: {
@@ -52,31 +53,18 @@ const OwnerAddEquipmentTab: React.FC<OwnerAddEquipmentTabProps> = ({
     const file = e.target.files?.[0];
     if (!file) return;
 
-    const apiKey = process.env.NEXT_PUBLIC_IMGBB_API_KEY;
-    if (!apiKey) {
-      showToast(
-        "error",
-        "ImgBB API key not configured. Please paste an image URL below."
-      );
-      return;
-    }
-
     setIsUploading(true);
     try {
-      const formData = new FormData();
-      formData.append("image", file);
-      const res = await fetch(
-        `https://api.imgbb.com/1/upload?key=${apiKey}`,
-        { method: "POST", body: formData }
-      );
-      const json = await res.json();
-      if (!json.success || !json.data?.url) {
-        throw new Error("Upload failed");
-      }
-      setImage(json.data.url);
+      const url = await uploadImageToImgbb(file);
+      setImage(url);
       showToast("success", "Image uploaded to imgbb!");
-    } catch {
-      showToast("error", "Failed to upload image. You can paste a URL instead.");
+    } catch (err) {
+      showToast(
+        "error",
+        err instanceof Error
+          ? err.message
+          : "Failed to upload image. You can paste a URL instead."
+      );
     } finally {
       setIsUploading(false);
     }
