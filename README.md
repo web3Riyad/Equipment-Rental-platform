@@ -8,10 +8,10 @@
 
 | Resource | URL |
 | :--- | :--- |
-| **Live Frontend** | `https://your-frontend-url.vercel.app` |
-| **Live Backend API** | `https://your-backend-url.onrender.com` |
-| **Client Repository** | `https://github.com/your-username/equipment-rental-frontend` |
-| **Server Repository** | `https://github.com/your-username/rental-backend` |
+| **Live Frontend** | `https://-frontend-url.vercel.app` |
+| **Live Backend API** | `https://-backend-url.onrender.com` |
+| **Client Repository** | `https://github.com/-username/equipment-rental-frontend` |
+| **Server Repository** | `https://github.com/-username/rental-backend` |
 
 ---
 
@@ -52,26 +52,6 @@
 
 ---
 
-## Project Structure
-
-```text
-Assignment9/
-├── equipment-rental-frontend/   # Next.js App Router client application
-│   ├── lib/                     # BetterAuth config, auth-client, JWT token helper
-│   ├── public/images/hero/      # Hero showcase assets
-│   └── src/
-│       ├── app/                 # Routes (Home, All Equipment, Details, Payment, Dashboards, Auth)
-│       └── component/           # Modular UI components (Navbar, Hero, Featured, Dashboards, Footer)
-├── rental-backend/              # Express + MongoDB REST API server
-│   ├── jobs/                    # node-cron automated booking completion job
-│   ├── middleware/              # JWT verification & role-based access middlewares
-│   ├── utils/                   # nodemailer email notification service
-│   └── index.js                 # Express server & API routes
-└── README.md
-```
-
----
-
 ## Getting Started (Run Locally)
 
 ### Prerequisites
@@ -84,8 +64,8 @@ Assignment9/
 
 ### 1. Clone the Repository
 ```bash
-git clone <your-repo-url>
-cd Assignment9
+git clone <repo-url>
+cd project
 ```
 
 ---
@@ -101,22 +81,22 @@ Create a `.env` file inside `rental-backend/.env` and add the following variable
 
 ```env
 # MongoDB Atlas Credentials
-MONGODB_USER=your_mongodb_username
-MONGODB_PASS=your_mongodb_password
+MONGODB_USER=mongodb_username
+MONGODB_PASS=mongodb_password
 
 # Stripe Secret Key (from Stripe Dashboard -> Developers -> API keys in Test Mode)
-STRIPE_SECRET_KEY=sk_test_your_stripe_secret_key
+STRIPE_SECRET_KEY=sk_test__stripe_secret_key
 
 # JWT Signing Secret (generate with: node -e "console.log(require('crypto').randomBytes(32).toString('hex'))")
-JWT_SECRET=your_64_char_hex_secret
+JWT_SECRET=_64_char_hex_secret
 
 # Optional Server & CORS Configuration
 PORT=5000
 CLIENT_URL=http://localhost:3000
 
 # Optional Email Notifications (Gmail App Password or SMTP)
-SMTP_USER=your_email@gmail.com
-SMTP_PASS=your_16_char_app_password
+SMTP_USER=_email@gmail.com
+SMTP_PASS=_16_char_app_password
 ```
 
 Start the backend server:
@@ -141,26 +121,26 @@ Create a `.env` file inside `equipment-rental-frontend/.env` and add the followi
 
 ```env
 # MongoDB Connection String (for BetterAuth MongoDB Adapter)
-MONGO_URL=mongodb+srv://your_username:your_password@cluster0.example.mongodb.net/
+MONGO_URL=mongodb+srv://_username:_password@cluster0.example.mongodb.net/
 
 # BetterAuth Configuration
-BETTER_AUTH_SECRET=your_better_auth_secret
+BETTER_AUTH_SECRET=_better_auth_secret
 BETTER_AUTH_URL=http://localhost:3000
 
 # Google OAuth Credentials (for Continue with Google)
-GOOGLE_CLIENT_ID=your_google_client_id
-GOOGLE_CLIENT_SECRET=your_google_client_secret
+GOOGLE_CLIENT_ID=_google_client_id
+GOOGLE_CLIENT_SECRET=_google_client_secret
 
 # Optional Public Keys
 NEXT_PUBLIC_API_URL=http://localhost:5000
-NEXT_PUBLIC_IMGBB_API_KEY=your_imgbb_api_key
+NEXT_PUBLIC_IMGBB_API_KEY=_imgbb_api_key
 ```
 
 Start the frontend development server:
 ```bash
 npm run dev
 ```
-Open `http://localhost:3000` in your browser.
+Open `http://localhost:3000` in  browser.
 
 ---
 
