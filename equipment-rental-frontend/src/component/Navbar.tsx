@@ -196,9 +196,33 @@ const Navbar: React.FC<NavbarProps> = ({ user = null, onLogout }) => {
             </span>
           ) : currentUser ? (
             <>
+              <div
+                title={currentUser.name || currentUser.email || "User"}
+                className="flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.05] py-0.5 pr-3 pl-1"
+              >
+                {currentUser.image ? (
+                  /* eslint-disable-next-line @next/next/no-img-element */
+                  <img
+                    src={currentUser.image}
+                    alt={currentUser.name || "Profile"}
+                    referrerPolicy="no-referrer"
+                    className="h-7 w-7 rounded-full object-cover ring-1 ring-[#F59E0B]/60"
+                  />
+                ) : (
+                  <span className="flex h-7 w-7 items-center justify-center rounded-full bg-gradient-to-br from-[#F59E0B] to-[#F97316] text-[11px] font-bold text-[#0F172A]">
+                    {(currentUser.name || currentUser.email || "U")
+                      .slice(0, 2)
+                      .toUpperCase()}
+                  </span>
+                )}
+                <span className="max-w-[100px] truncate text-xs font-semibold text-[#FFF7ED]">
+                  {currentUser.name || "Account"}
+                </span>
+              </div>
+
               <Link
                 href="/dashboard"
-                className={`rounded-full px-4 py-1.5 text-sm font-medium transition-all duration-200 ${
+                className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition-all duration-200 sm:text-sm ${
                   isActive("/dashboard")
                     ? "bg-[#F59E0B] text-[#0F172A] shadow-sm"
                     : "border border-[#F59E0B]/35 bg-[#F59E0B]/10 text-[#F59E0B] hover:bg-[#F59E0B] hover:text-[#0F172A]"
@@ -210,7 +234,7 @@ const Navbar: React.FC<NavbarProps> = ({ user = null, onLogout }) => {
                 type="button"
                 onClick={handleLogout}
                 disabled={isLoggingOut}
-                className="rounded-full px-4 py-1.5 text-sm font-medium text-rose-400 transition-colors hover:bg-rose-500/15 hover:text-rose-300 disabled:opacity-50"
+                className="rounded-full px-3.5 py-1.5 text-xs font-medium text-rose-400 transition-colors hover:bg-rose-500/15 hover:text-rose-300 disabled:opacity-50 sm:text-sm"
               >
                 {isLoggingOut ? "Logging out..." : "Logout"}
               </button>
@@ -355,6 +379,34 @@ const Navbar: React.FC<NavbarProps> = ({ user = null, onLogout }) => {
               </div>
             ) : currentUser ? (
               <>
+                <div className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2">
+                  {currentUser.image ? (
+                    /* eslint-disable-next-line @next/next/no-img-element */
+                    <img
+                      src={currentUser.image}
+                      alt={currentUser.name || "Profile"}
+                      referrerPolicy="no-referrer"
+                      className="h-9 w-9 shrink-0 rounded-full object-cover ring-1 ring-[#F59E0B]/60"
+                    />
+                  ) : (
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#F59E0B] to-[#F97316] text-xs font-bold text-[#0F172A]">
+                      {(currentUser.name || currentUser.email || "U")
+                        .slice(0, 2)
+                        .toUpperCase()}
+                    </span>
+                  )}
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold text-[#FFF7ED]">
+                      {currentUser.name || "Account"}
+                    </p>
+                    {currentUser.email && (
+                      <p className="truncate text-xs text-slate-400">
+                        {currentUser.email}
+                      </p>
+                    )}
+                  </div>
+                </div>
+
                 <Link
                   href="/dashboard"
                   onClick={() => setMobileMenuOpen(false)}
