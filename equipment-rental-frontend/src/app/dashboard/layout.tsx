@@ -3,7 +3,7 @@
 import React, { Suspense, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { authClient, useSession } from "../../../lib/auth-client";
+import { signOut, useSession } from "../../../lib/auth-client";
 import { clearAuthToken } from "../../../lib/auth-token";
 
 interface SidebarNavItem {
@@ -42,7 +42,7 @@ const DashboardShell: React.FC<{ children: React.ReactNode }> = ({ children }) =
 
   const handleLogout = async () => {
     clearAuthToken();
-    await authClient.signOut();
+    await signOut();
     router.push("/signin");
     router.refresh();
   };
