@@ -63,9 +63,9 @@ const DashboardShell: React.FC<{ children: React.ReactNode }> = ({ children }) =
         />
       )}
 
-      {/* Left Sidebar */}
+      {/* Left Sidebar (fixed below h-16 Navbar on desktop) */}
       <aside
-        className={`fixed top-16 bottom-0 left-0 z-40 flex w-64 shrink-0 flex-col justify-between border-r border-white/10 bg-[#0F172A] text-[#FFF7ED] transition-transform duration-200 lg:static lg:translate-x-0 ${
+        className={`fixed top-16 bottom-0 left-0 z-40 flex w-64 shrink-0 flex-col justify-between border-r border-white/10 bg-[#0F172A] text-[#FFF7ED] transition-transform duration-200 lg:translate-x-0 ${
           sidebarOpen ? "translate-x-0" : "-translate-x-full"
         }`}
         style={{
@@ -148,8 +148,8 @@ const DashboardShell: React.FC<{ children: React.ReactNode }> = ({ children }) =
         </div>
       </aside>
 
-      {/* Right Main Content (NO Footer) */}
-      <div className="flex min-w-0 flex-1 flex-col">
+      {/* Right Main Content (offset by w-64 on desktop, NO Footer) */}
+      <div className="flex min-w-0 flex-1 flex-col lg:pl-64">
         {/* Mobile Sidebar Toggle Bar */}
         <div className="flex items-center justify-between border-b border-[#0F172A]/10 bg-[#FFF7ED] px-4 py-3 lg:hidden dark:border-white/10 dark:bg-[#0B1120]">
           <button
