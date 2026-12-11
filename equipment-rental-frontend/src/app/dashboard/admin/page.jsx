@@ -45,6 +45,8 @@ const AdminDashboardContent = () => {
   const [equipmentError, setEquipmentError] = useState(null);
 
   const [bookings, setBookings] = useState([]);
+  const [bookingsPage, setBookingsPage] = useState(1);
+  const [bookingsTotalPages, setBookingsTotalPages] = useState(1);
   const [bookingsLoading, setBookingsLoading] = useState(true);
   const [bookingsError, setBookingsError] = useState(null);
 
@@ -83,7 +85,10 @@ const AdminDashboardContent = () => {
           fetch(`${API_BASE_URL}/api/admin/analytics`, { headers: authHeaders }),
           fetch(`${API_BASE_URL}/api/admin/users`, { headers: authHeaders }),
           fetch(`${API_BASE_URL}/api/admin/equipment`, { headers: authHeaders }),
-          fetch(`${API_BASE_URL}/api/admin/bookings`, { headers: authHeaders }),
+          fetch(
+            `${API_BASE_URL}/api/admin/bookings?page=${bookingsPage}&limit=5`,
+            { headers: authHeaders }
+          ),
           fetch(
             `${API_BASE_URL}/api/users/profile?email=${encodeURIComponent(
               userEmail
@@ -115,6 +120,7 @@ const AdminDashboardContent = () => {
         if (bkRes.ok) {
           const bkJson = await bkRes.json();
           setBookings(Array.isArray(bkJson.data) ? bkJson.data : []);
+          setBookingsTotalPages(bkJson.totalPages || 1);
         } else {
           setBookingsError("Unable to load rentals.");
         }
@@ -148,7 +154,7 @@ const AdminDashboardContent = () => {
     return () => {
       mounted = false;
     };
-  }, [userEmail, userName, userImage, refreshKey]);
+  }, [userEmail, userName, userImage, bookingsPage, refreshKey]);
 
   const handleChangeRole = async (userId, role) => {
     try {
@@ -400,6 +406,9 @@ const AdminDashboardContent = () => {
           bookings={bookings}
           isLoading={bookingsLoading}
           error={bookingsError}
+          page={bookingsPage}
+          totalPages={bookingsTotalPages}
+          onPageChange={setBookingsPage}
         />
       )}
 

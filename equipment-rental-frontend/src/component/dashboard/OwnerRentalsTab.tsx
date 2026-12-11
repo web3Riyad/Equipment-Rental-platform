@@ -21,6 +21,9 @@ interface OwnerRentalsTabProps {
   bookings: OwnerBookingItem[];
   isLoading: boolean;
   error: string | null;
+  page: number;
+  totalPages: number;
+  onPageChange: (page: number) => void;
 }
 
 const formatDate = (value?: string) => {
@@ -49,6 +52,9 @@ const OwnerRentalsTab: React.FC<OwnerRentalsTabProps> = ({
   bookings,
   isLoading,
   error,
+  page,
+  totalPages,
+  onPageChange,
 }) => {
   return (
     <div className="space-y-5">
@@ -77,6 +83,7 @@ const OwnerRentalsTab: React.FC<OwnerRentalsTabProps> = ({
           No customer rentals recorded for your equipment yet.
         </div>
       ) : (
+        <>
         <div className="overflow-x-auto rounded-2xl border border-[#0F172A]/10 bg-white shadow-sm dark:border-white/10 dark:bg-[#0F172A]">
           <table className="table w-full text-sm">
             <thead className="bg-[#0F172A] text-xs tracking-wider text-[#FFF7ED] uppercase">
@@ -141,6 +148,30 @@ const OwnerRentalsTab: React.FC<OwnerRentalsTabProps> = ({
             </tbody>
           </table>
         </div>
+        {totalPages > 1 && (
+          <div className="flex items-center justify-end gap-2">
+            <button
+              type="button"
+              disabled={page <= 1}
+              onClick={() => onPageChange(page - 1)}
+              className="rounded-xl border border-[#0F172A]/15 bg-white px-3.5 py-1.5 text-xs font-semibold disabled:opacity-40 dark:border-white/15 dark:bg-[#0F172A]"
+            >
+              Previous
+            </button>
+            <span className="text-xs font-medium text-[#0F172A]/70 dark:text-slate-300">
+              Page {page} of {totalPages}
+            </span>
+            <button
+              type="button"
+              disabled={page >= totalPages}
+              onClick={() => onPageChange(page + 1)}
+              className="rounded-xl border border-[#0F172A]/15 bg-white px-3.5 py-1.5 text-xs font-semibold disabled:opacity-40 dark:border-white/15 dark:bg-[#0F172A]"
+            >
+              Next
+            </button>
+          </div>
+        )}
+        </>
       )}
     </div>
   );

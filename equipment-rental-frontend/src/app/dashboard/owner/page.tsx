@@ -51,6 +51,8 @@ const OwnerDashboardContent = () => {
   const [equipmentError, setEquipmentError] = useState<string | null>(null);
 
   const [bookings, setBookings] = useState<OwnerBookingItem[]>([]);
+  const [bookingsPage, setBookingsPage] = useState(1);
+  const [bookingsTotalPages, setBookingsTotalPages] = useState(1);
   const [bookingsLoading, setBookingsLoading] = useState(true);
   const [bookingsError, setBookingsError] = useState<string | null>(null);
 
@@ -107,7 +109,7 @@ const OwnerDashboardContent = () => {
           fetch(
             `${API_BASE_URL}/api/bookings/owner?email=${encodeURIComponent(
               userEmail
-            )}`,
+            )}&page=${bookingsPage}&limit=5`,
             { headers: authHeaders }
           ),
           fetch(
@@ -130,6 +132,7 @@ const OwnerDashboardContent = () => {
         if (bkRes.ok) {
           const bkJson = await bkRes.json();
           setBookings(Array.isArray(bkJson.data) ? bkJson.data : []);
+          setBookingsTotalPages(bkJson.totalPages || 1);
         } else {
           setBookingsError("Unable to load equipment rentals.");
         }
@@ -161,7 +164,7 @@ const OwnerDashboardContent = () => {
     return () => {
       mounted = false;
     };
-  }, [userEmail, userName, userImage, refreshKey]);
+  }, [userEmail, userName, userImage, bookingsPage, refreshKey]);
 
   const handleDeleteEquipment = async (id: string) => {
     try {
@@ -342,6 +345,9 @@ const OwnerDashboardContent = () => {
           bookings={bookings}
           isLoading={bookingsLoading}
           error={bookingsError}
+          page={bookingsPage}
+          totalPages={bookingsTotalPages}
+          onPageChange={setBookingsPage}
         />
       )}
 

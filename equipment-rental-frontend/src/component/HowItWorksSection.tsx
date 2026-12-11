@@ -150,27 +150,6 @@ const HowItWorksSection: React.FC = () => {
               from discovery to safe return.
             </p>
           </div>
-
-          <Link
-            href="/how-it-works"
-            className="inline-flex shrink-0 items-center gap-2 self-start rounded-xl bg-[#0F172A] px-5 py-2.5 text-sm font-semibold text-[#FFF7ED] shadow-sm transition-colors hover:bg-[#F59E0B] hover:text-[#0F172A] sm:self-auto dark:border dark:border-[#F59E0B]/40 dark:hover:bg-[#F59E0B] dark:hover:text-[#0F172A]"
-          >
-            Learn More
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              className="h-4 w-4"
-              aria-hidden="true"
-            >
-              <path d="M5 12h14" />
-              <path d="m12 5 7 7-7 7" />
-            </svg>
-          </Link>
         </motion.div>
 
         {/* 4 Step Cards */}

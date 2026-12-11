@@ -576,7 +576,7 @@ app.get('/api/equipment/owner', verifyToken, verifyOwner, async (req, res) => {
     }
 
     const cleanEmail = email.trim();
-    const [items, ownerBookings] = await Promise.all([
+    const [items, ownerBookings, ownerPayments] = await Promise.all([
       equipmentCollection
         .find({ 'owner.email': cleanEmail })
         .sort({ createdAt: -1 })
@@ -585,39 +585,57 @@ app.get('/api/equipment/owner', verifyToken, verifyOwner, async (req, res) => {
         .find({ $or: [{ ownerEmail: cleanEmail }, { 'owner.email': cleanEmail }] })
         .sort({ createdAt: -1 })
         .toArray(),
+      paymentsCollection
+        .find({ ownerEmail: cleanEmail, paymentStatus: 'Paid' })
+        .toArray(),
     ]);
 
     const completedBookings = ownerBookings.filter(
       (b) => b.bookingStatus === 'Completed' || b.paymentStatus === 'Paid'
     );
-    const totalEarnings = completedBookings.reduce(
-      (sum, b) => sum + (Number(b.totalAmount) || 0),
+    const earningsSource =
+      ownerPayments.length > 0 ? ownerPayments : completedBookings;
+
+    const totalEarnings = earningsSource.reduce(
+      (sum, record) => sum + (Number(record.amount ?? record.totalAmount) || 0),
       0
     );
 
     const now = new Date();
     const currentMonth = now.getMonth();
     const currentYear = now.getFullYear();
-    const monthlyEarnings = completedBookings
-      .filter((b) => {
-        const d = new Date(b.createdAt || b.bookingDate || 0);
+    const monthlyEarnings = earningsSource
+      .filter((record) => {
+        const d = new Date(
+          record.paidAt || record.createdAt || record.bookingDate || 0
+        );
         return d.getMonth() === currentMonth && d.getFullYear() === currentYear;
       })
-      .reduce((sum, b) => sum + (Number(b.totalAmount) || 0), 0);
+      .reduce(
+        (sum, record) =>
+          sum + (Number(record.amount ?? record.totalAmount) || 0),
+        0
+      );
 
     // Last 6 months earnings breakdown for chart
     const monthlyBreakdown = Array.from({ length: 6 }).map((_, idx) => {
       const target = new Date(currentYear, currentMonth - (5 - idx), 1);
       const label = target.toLocaleString('en-US', { month: 'short' });
-      const amount = completedBookings
-        .filter((b) => {
-          const d = new Date(b.createdAt || b.bookingDate || 0);
+      const amount = earningsSource
+        .filter((record) => {
+          const d = new Date(
+            record.paidAt || record.createdAt || record.bookingDate || 0
+          );
           return (
             d.getMonth() === target.getMonth() &&
             d.getFullYear() === target.getFullYear()
           );
         })
-        .reduce((sum, b) => sum + (Number(b.totalAmount) || 0), 0);
+        .reduce(
+          (sum, record) =>
+            sum + (Number(record.amount ?? record.totalAmount) || 0),
+          0
+        );
       return { label, amount };
     });
 
@@ -818,21 +836,37 @@ app.delete('/api/equipment/:id', verifyToken, verifyOwnerOrAdmin, async (req, re
   }
 });
 
-// Owner Dashboard: My Equipment Rentals
+// Owner Dashboard: My Equipment Rentals (paginated)
 app.get('/api/bookings/owner', verifyToken, verifyOwner, async (req, res) => {
   try {
-    const { email = '' } = req.query;
+    const { email = '', page = '1', limit = '5' } = req.query;
     if (typeof email !== 'string' || !email.trim()) {
       return res.status(400).json({ success: false, message: 'Owner email is required' });
     }
 
     const cleanEmail = email.trim();
-    const bookings = await bookingsCollection
-      .find({ $or: [{ ownerEmail: cleanEmail }, { 'owner.email': cleanEmail }] })
-      .sort({ createdAt: -1 })
-      .toArray();
+    const query = { $or: [{ ownerEmail: cleanEmail }, { 'owner.email': cleanEmail }] };
+    const pageNum = Math.max(1, parseInt(String(page), 10) || 1);
+    const limitNum = Math.max(1, Math.min(50, parseInt(String(limit), 10) || 5));
+    const skip = (pageNum - 1) * limitNum;
 
-    res.json({ success: true, data: bookings });
+    const [bookings, total] = await Promise.all([
+      bookingsCollection
+        .find(query)
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(limitNum)
+        .toArray(),
+      bookingsCollection.countDocuments(query),
+    ]);
+
+    res.json({
+      success: true,
+      data: bookings,
+      total,
+      page: pageNum,
+      totalPages: Math.max(1, Math.ceil(total / limitNum)),
+    });
   } catch (err) {
     console.error('Error fetching owner bookings:', err);
     res.status(500).json({ success: false, message: 'Failed to fetch owner rentals' });
@@ -1005,14 +1039,31 @@ app.patch('/api/admin/equipment/:id/status', verifyToken, verifyAdmin, async (re
   }
 });
 
-// Admin Dashboard: All Rentals
+// Admin Dashboard: All Rentals (paginated)
 app.get('/api/admin/bookings', verifyToken, verifyAdmin, async (req, res) => {
   try {
-    const bookings = await bookingsCollection
-      .find({})
-      .sort({ createdAt: -1 })
-      .toArray();
-    res.json({ success: true, data: bookings });
+    const { page = '1', limit = '5' } = req.query;
+    const pageNum = Math.max(1, parseInt(String(page), 10) || 1);
+    const limitNum = Math.max(1, Math.min(50, parseInt(String(limit), 10) || 5));
+    const skip = (pageNum - 1) * limitNum;
+
+    const [bookings, total] = await Promise.all([
+      bookingsCollection
+        .find({})
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(limitNum)
+        .toArray(),
+      bookingsCollection.countDocuments({}),
+    ]);
+
+    res.json({
+      success: true,
+      data: bookings,
+      total,
+      page: pageNum,
+      totalPages: Math.max(1, Math.ceil(total / limitNum)),
+    });
   } catch (err) {
     console.error('Error fetching all rentals:', err);
     res.status(500).json({ success: false, message: 'Failed to fetch all rentals' });
