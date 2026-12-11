@@ -7,6 +7,7 @@ import { MongoClient, ObjectId } from 'mongodb';
 import Stripe from 'stripe';
 import jwt from 'jsonwebtoken';
 import { createAuthMiddleware, JWT_SECRET } from './middleware/authMiddleware.js';
+import { startBookingStatusCron } from './jobs/bookingStatusCron.js';
 
 const stripe = process.env.STRIPE_SECRET_KEY
   ? new Stripe(process.env.STRIPE_SECRET_KEY)
@@ -1313,6 +1314,7 @@ app.post('/api/payments/verify-session', verifyToken, async (req, res) => {
 
 try {
   await connectToMongoDB();
+  startBookingStatusCron({ bookingsCollection, equipmentCollection });
   app.listen(port, () => {
     console.log(`Server is running on port ${port}`);
   });
