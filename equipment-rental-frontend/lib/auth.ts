@@ -9,18 +9,28 @@ if (!mongoUrl) {
 
 const globalForMongo = globalThis as unknown as {
   mongoClient?: MongoClient;
+  mongoClientPromise?: Promise<MongoClient>;
 };
 
 const client =
   globalForMongo.mongoClient ??
   new MongoClient(mongoUrl, {
     maxPoolSize: 10,
-    serverSelectionTimeoutMS: 5000,
+    minPoolSize: 1,
+    serverSelectionTimeoutMS: 10000,
     socketTimeoutMS: 45000,
   });
 
-if (process.env.NODE_ENV !== "production") {
-  globalForMongo.mongoClient = client;
+globalForMongo.mongoClient = client;
+
+export async function ensureMongoConnected(): Promise<MongoClient> {
+  if (!globalForMongo.mongoClientPromise) {
+    globalForMongo.mongoClientPromise = client.connect().catch((err) => {
+      globalForMongo.mongoClientPromise = undefined;
+      throw err;
+    });
+  }
+  return globalForMongo.mongoClientPromise;
 }
 
 const db = client.db("EquipRentalDatabase");
@@ -44,5 +54,5 @@ export const auth = betterAuth({
       clientSecret: process.env.GOOGLE_CLIENT_SECRET as string,
     },
   },
-  database: mongodbAdapter(db),
+  database: mongodbAdapter(db, { client }),
 });
