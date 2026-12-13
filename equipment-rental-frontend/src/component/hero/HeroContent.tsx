@@ -39,7 +39,7 @@ const HeroContent: React.FC = () => {
         transition={{ duration: 0.6, delay: 0.24, ease: TEXT_REVEAL_EASE }}
         className="mt-5 max-w-xl text-base leading-relaxed text-slate-300 sm:text-lg"
       >
-        From cameras and creative tools to event and professional gear, GearNest
+        From cameras and creative tools to event and professional gear, EquipRent
         helps you discover reliable rentals from verified owners — all in one
         place.
       </motion.p>
