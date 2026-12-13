@@ -210,10 +210,10 @@ const SignUpPage = () => {
         </div>
       )}
 
-      {/* Left Brand Panel */}
+      {/* Left Brand Panel (fixed on desktop) */}
       <section
         aria-label="EquipRent registration overview"
-        className="flex w-full flex-col justify-center bg-[#0F172A] px-6 py-10 text-[#FFF7ED] sm:px-10 lg:w-[38%] lg:px-12 lg:py-14"
+        className="flex w-full flex-col justify-center bg-[#0F172A] px-6 py-10 text-[#FFF7ED] sm:px-10 lg:fixed lg:top-16 lg:bottom-0 lg:left-0 lg:w-[38%] lg:px-12 lg:py-14"
         style={{
           backgroundImage:
             "repeating-linear-gradient(-45deg, rgba(255,255,255,0.018) 0px, rgba(255,255,255,0.018) 1px, transparent 1px, transparent 10px)",
@@ -257,7 +257,7 @@ const SignUpPage = () => {
       </section>
 
       {/* Right Form Panel */}
-      <section className="flex flex-1 flex-col justify-center bg-[#FFF7ED] px-4 py-10 text-[#0F172A] transition-colors sm:px-8 lg:px-14 dark:bg-[#0B1120] dark:text-[#FFF7ED]">
+      <section className="flex flex-1 flex-col justify-center bg-[#FFF7ED] px-4 py-10 text-[#0F172A] transition-colors sm:px-8 lg:ml-[38%] lg:px-14 dark:bg-[#0B1120] dark:text-[#FFF7ED]">
         <div className="mx-auto w-full max-w-2xl">
           <p className="mb-3 text-xs font-bold tracking-[0.18em] text-[#F97316] uppercase dark:text-[#F59E0B]">
             CREATE YOUR EQUIPRENT ACCOUNT
