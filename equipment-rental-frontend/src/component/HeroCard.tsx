@@ -20,7 +20,7 @@ const HeroCard: React.FC = () => {
         className="pointer-events-none absolute -right-24 -bottom-24 h-96 w-96 rounded-full bg-[#F97316]/10 blur-3xl"
       />
 
-      <div className="relative mx-auto flex max-w-7xl flex-col items-center gap-12 px-4 py-14 sm:px-6 sm:py-16 lg:flex-row lg:items-center lg:gap-12 lg:px-8 lg:py-24">
+      <div className="relative mx-auto flex max-w-7xl flex-col items-center gap-10 px-4 py-10 sm:px-6 sm:py-12 lg:flex-row lg:items-center lg:gap-12 lg:px-8 lg:py-14">
         <HeroContent />
         <HeroVisual />
       </div>
